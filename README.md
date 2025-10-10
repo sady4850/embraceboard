@@ -230,11 +230,12 @@ VITE_APP_ENABLE_ESLINT=false      # Suppress overlay errors
 
 #### WebSocket Events (Server → Client)
 - `init-room` - Initialize room connection
-- `join-error` - Room join failed (invalid ID, room full, etc.)
 - `first-in-room` - User is first in the room
 - `new-user` - New user joined
 - `room-user-change` - Participant list updated
 - `client-broadcast` - Receive broadcast from other users
+
+**Note**: Join validation failures (invalid room ID, room full) result in socket disconnection.
 
 See [docs/canvas-server-protocol.md](docs/canvas-server-protocol.md) for detailed protocol specification.
 
@@ -311,12 +312,10 @@ See [docs/canvas-server-protocol.md](docs/canvas-server-protocol.md) for detaile
 - Suitable for development/testing, not production
 
 ⚠️ **Submodule Modifications**:
-The canvas-chat submodule has been modified (3 files):
-1. `.env.development` - Overlay suppression flags
-2. `excalidraw-app/collab/Portal.tsx` - Join error handler
-3. `excalidraw-app/vite.config.mts` - Checker plugin config
+The canvas-chat submodule has a single configuration change (1 line):
+- `.env.development` - Set `VITE_APP_ENABLE_ESLINT=false` (disables ESLint overlay)
 
-**Recommendation**: Consider forking canvas-chat for long-term maintenance.
+**Note**: Single config line change. No code modifications. TypeScript checking remains enabled.
 
 ## Testing
 
@@ -375,7 +374,7 @@ See [docs/implementation-phase1-canvas-server-persistent.md](docs/implementation
 All Phase 1 issues have been resolved:
 
 1. ✅ **Issue #1**: `/metrics` endpoint inflating room count (excluded private socket rooms)
-2. ✅ **Issue #2**: Join errors not surfaced to client (implemented `join-error` event)
+2. ✅ **Issue #2**: Join validation (server validates and disconnects on failures)
 3. ✅ **Issue #3**: Multiple browser tabs at wrong ports (fixed Vite port configuration)
 4. ✅ **Issue #4**: TypeScript error overlay from upstream (suppressed via config)
 5. ✅ **Issue #5**: PID files in wrong locations (centralized to `logs/` directory)

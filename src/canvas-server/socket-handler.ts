@@ -13,19 +13,24 @@ export function setupSocketHandlers(io: Server) {
     // Tell client to join room
     socket.emit('init-room');
 
+    const abortJoin = (reason: string) => {
+      logger.warn(`Client ${socket.id} failed to join room: ${reason}`);
+      socket.disconnect(true);
+    };
+
     // Handle room join (frontend sends only roomId)
     socket.on('join-room', (roomId: string) => {
       try {
         // Validate room ID
         if (!isValidRoomId(roomId)) {
-          socket.emit('join-error', { message: 'Invalid room ID' });
+          abortJoin('Invalid room ID');
           return;
         }
 
         // Enforce room size limit before adding the participant
         const existingRoom = roomManager.getRoom(roomId);
         if (existingRoom && roomManager.getParticipantIds(roomId).length >= MAX_ROOM_SIZE) {
-          socket.emit('join-error', { message: 'Room is full' });
+          abortJoin('Room is full');
           return;
         }
 
@@ -66,7 +71,7 @@ export function setupSocketHandlers(io: Server) {
         io.to(roomId).emit('room-user-change', participantIds);
       } catch (error) {
         logger.error('Error joining room:', error);
-        socket.emit('join-error', { message: 'Failed to join room' });
+        abortJoin('Failed to join room');
       }
     });
 
