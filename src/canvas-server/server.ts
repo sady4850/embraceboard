@@ -31,6 +31,20 @@ const io = new Server(httpServer, {
   pingInterval: 25000,
 });
 
+// Root endpoint
+app.get('/', (req, res) => {
+  res.json({
+    name: 'EmbraceBoard Canvas Server',
+    version: '1.0.0',
+    status: 'running',
+    endpoints: {
+      health: '/health',
+      metrics: '/metrics',
+      websocket: 'ws://[connect via Socket.io client]'
+    }
+  });
+});
+
 // Health check endpoint
 app.get('/health', (req, res) => {
   res.json({
