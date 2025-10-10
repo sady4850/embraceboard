@@ -1,0 +1,47 @@
+#!/bin/bash
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CHAT_APP_DIR="$SCRIPT_DIR/../src/canvas-chat/excalidraw-app"
+PID_FILE="$SCRIPT_DIR/../logs/canvas-chat-dev.pid"
+LOG_FILE="$SCRIPT_DIR/../logs/canvas-chat-dev.log"
+
+# Ensure logs directory exists
+mkdir -p "$SCRIPT_DIR/../logs"
+
+cd "$CHAT_APP_DIR"
+
+# Check if dev server already running
+if [ -f "$PID_FILE" ]; then
+  PID=$(cat "$PID_FILE")
+  if ps -p "$PID" > /dev/null 2>&1; then
+    echo "❌ Canvas Chat dev server is already running (PID: $PID)"
+    exit 1
+  else
+    echo "⚠️  Removing stale PID file"
+    rm "$PID_FILE"
+  fi
+fi
+
+# Install dependencies if node_modules missing
+if [ ! -d "node_modules" ]; then
+  echo "📦 Installing dependencies..."
+  yarn install
+fi
+
+echo "🚀 Starting Canvas Chat dev server on port 5173..."
+# Disable auto-open since the script handles it
+nohup yarn start -- --host --port 5173 --no-open > "$LOG_FILE" 2>&1 &
+PID=$!
+echo $PID > "$PID_FILE"
+
+sleep 2
+if ps -p "$PID" > /dev/null 2>&1; then
+  echo "✅ Canvas Chat dev server started successfully (PID: $PID)"
+  echo "📝 Logs: $LOG_FILE"
+else
+  echo "❌ Canvas Chat dev server failed to start. Check logs: $LOG_FILE"
+  rm -f "$PID_FILE"
+  exit 1
+fi
+

@@ -1,3 +1,13 @@
 .claude
 CLAUDE-*.md
 .idea/
+
+# Runtime files
+logs/
+*.pid
+
+# Terminal session logs
+typescript
+
+# Cursor IDE
+.cursor/
