@@ -5,7 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "🔄 Restarting Canvas stack..."
 
-"$SCRIPT_DIR/canvas-stack-stop.sh" >/dev/null 2>&1
+# Stop services (show output so we can see if it fails)
+"$SCRIPT_DIR/canvas-stack-stop.sh"
 sleep 1
 
 # Clean logs
