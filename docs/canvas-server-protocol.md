@@ -860,7 +860,7 @@ function isValidRoomId(roomId: string): boolean {
 
 ## References
 
-- canvas-chat Collab.tsx: `/src/canvas-chat/excalidraw-app/collab/Collab.tsx`
-- canvas-chat Portal.tsx: `/src/canvas-chat/excalidraw-app/collab/Portal.tsx`
+- canvas-chat Collab.tsx: `/src/frontend/canvas-chat/excalidraw-app/collab/Collab.tsx`
+- canvas-chat Portal.tsx: `/src/frontend/canvas-chat/excalidraw-app/collab/Portal.tsx`
 - Socket.io Documentation: https://socket.io/docs/v4/
 - Excalidraw Encryption: `@excalidraw/excalidraw/data/encryption`

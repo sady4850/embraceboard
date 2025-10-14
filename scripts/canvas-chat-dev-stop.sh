@@ -2,7 +2,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CHAT_APP_DIR="$SCRIPT_DIR/../src/canvas-chat/excalidraw-app"
+CHAT_APP_DIR="$SCRIPT_DIR/../src/frontend/canvas-chat/excalidraw-app"
 PID_FILE="$SCRIPT_DIR/../logs/canvas-chat-dev.pid"
 
 if [ ! -f "$PID_FILE" ]; then
@@ -34,4 +34,3 @@ echo "⚠️  Forcing shutdown..."
 kill -KILL "$PID" 2>/dev/null || true
 rm -f "$PID_FILE"
 echo "✅ Canvas Chat dev server stopped (forced)"
-

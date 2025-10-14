@@ -51,7 +51,7 @@ MESSAGE_SIZE_LIMIT=5242880
 ## Post-Deployment
 
 ### Update Frontend
-- [ ] Update `src/canvas-chat/.env.development`:
+- [ ] Update `src/frontend/canvas-chat/.env.development`:
       ```
       VITE_APP_WS_SERVER_URL=https://your-url.up.railway.app
       ```

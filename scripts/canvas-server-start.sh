@@ -25,7 +25,11 @@ fi
 
 # Build and start
 echo "🔨 Building Canvas Server..."
-yarn build
+if command -v yarn >/dev/null 2>&1; then
+  yarn build
+else
+  corepack yarn build
+fi
 
 echo "🚀 Starting Canvas Server..."
 nohup node dist/server.js > "$LOG_FILE" 2>&1 &
