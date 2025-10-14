@@ -163,7 +163,7 @@ socket.on('connect', () => console.log('Connected!'));
 
 ### Local Development (Testing Deployed Backend)
 
-Update `src/canvas-chat/.env.development`:
+Update `src/frontend/canvas-chat/.env.development`:
 ```bash
 # Point to Railway deployment
 VITE_APP_WS_SERVER_URL=https://your-service.up.railway.app

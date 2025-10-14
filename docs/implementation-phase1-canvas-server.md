@@ -44,7 +44,7 @@ Phase 1 uses simple in-memory Map storage for:
 
 The existing `canvas-chat` project is a **monorepo** using Yarn workspaces:
 - **Root `package.json`**: Defines workspaces for `excalidraw-app`, `packages/*`, and `examples/*`
-- **Individual packages**: Each workspace has its own `package.json` (e.g., `src/canvas-chat/excalidraw-app/package.json`)
+- **Individual packages**: Each workspace has its own `package.json` (e.g., `src/frontend/canvas-chat/excalidraw-app/package.json`)
 - **Shared dependencies**: Managed through Yarn workspaces at the monorepo root
 
 For Phase 1, `canvas-server` is set up as a **standalone service** outside the monorepo structure for simplicity. If you want to integrate it into the monorepo later:
@@ -1153,7 +1153,7 @@ curl http://localhost:3002/metrics
 
 #### 8.2 Test with Frontend
 
-Update `src/canvas-chat/.env.development`:
+Update `src/frontend/canvas-chat/.env.development`:
 ```
 VITE_APP_WS_SERVER_URL=http://localhost:3002
 ```
@@ -1172,7 +1172,7 @@ socket.emit('join-room', roomId);
 
 Start frontend:
 ```bash
-cd src/canvas-chat
+cd src/frontend/canvas-chat
 yarn dev
 ```
 
@@ -1332,7 +1332,7 @@ MAX_ROOM_SIZE=50
 
 Update frontend environment to use Railway URL:
 
-In `src/canvas-chat/.env.production`:
+In `src/frontend/canvas-chat/.env.production`:
 ```
 VITE_APP_WS_SERVER_URL=https://canvas-server-production.up.railway.app
 ```

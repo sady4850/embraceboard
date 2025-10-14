@@ -1,3 +1,3 @@
 [submodule "src/canvas-chat"]
-	path = src/canvas-chat
+	path = src/frontend/canvas-chat
 	url = https://github.com/sady4850/canvas-chat.git

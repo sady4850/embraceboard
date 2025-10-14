@@ -2,7 +2,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CHAT_APP_DIR="$SCRIPT_DIR/../src/canvas-chat/excalidraw-app"
+CHAT_APP_DIR="$SCRIPT_DIR/../src/frontend/canvas-chat/excalidraw-app"
 PID_FILE="$SCRIPT_DIR/../logs/canvas-chat-dev.pid"
 LOG_FILE="$SCRIPT_DIR/../logs/canvas-chat-dev.log"
 
@@ -26,12 +26,20 @@ fi
 # Install dependencies if node_modules missing
 if [ ! -d "node_modules" ]; then
   echo "📦 Installing dependencies..."
-  yarn install
+  if command -v yarn >/dev/null 2>&1; then
+    yarn install --ignore-engines
+  else
+    corepack yarn install --ignore-engines
+  fi
 fi
 
 echo "🚀 Starting Canvas Chat dev server on port 5173..."
 # Disable auto-open since the script handles it
-nohup yarn start -- --host --port 5173 --no-open > "$LOG_FILE" 2>&1 &
+if command -v yarn >/dev/null 2>&1; then
+  nohup yarn vite --host --port 5173 --no-open > "$LOG_FILE" 2>&1 &
+else
+  nohup corepack yarn vite --host --port 5173 --no-open > "$LOG_FILE" 2>&1 &
+fi
 PID=$!
 echo $PID > "$PID_FILE"
 
@@ -44,4 +52,3 @@ else
   rm -f "$PID_FILE"
   exit 1
 fi
-

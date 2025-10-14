@@ -6,7 +6,7 @@ This document describes all the API endpoints required by the existing ChatPanel
 
 ## Existing Frontend Integration
 
-The ChatPanel component (`src/canvas-chat/excalidraw-app/components/ChatPanel.tsx`) and its hook `useChatStream` already implement a sophisticated chat interface with:
+The ChatPanel component (`src/frontend/canvas-chat/excalidraw-app/components/ChatPanel.tsx`) and its hook `useChatStream` already implement a sophisticated chat interface with:
 
 - Real-time streaming responses via Server-Sent Events (SSE)
 - Two-phase execution: Planning → Execution

@@ -109,7 +109,7 @@ const socket = io('https://your-url.up.railway.app');
 
 ### 5. Update Frontend (5 min)
 ```bash
-# Update src/canvas-chat/.env.development
+# Update src/frontend/canvas-chat/.env.development
 VITE_APP_WS_SERVER_URL=https://your-railway-url.up.railway.app
 ```
 

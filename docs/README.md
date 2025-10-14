@@ -109,14 +109,14 @@ See [Implementation Phases](#implementation-phases) below for detailed roadmap.
 Start by reading the [Architecture Plan](./architecture-plan.md) to understand the overall system design.
 
 ### 2. Understand Existing Frontend
-The canvas-chat submodule (`./src/canvas-chat`) already includes:
+The canvas-chat submodule (`./src/frontend/canvas-chat`) already includes:
 - Complete ChatPanel UI component
 - Streaming message support
 - Canvas integration hooks
 - Citation handling
 - Tool execution tracking
 
-Located at: `./src/canvas-chat/excalidraw-app/components/ChatPanel.tsx`
+Located at: `./src/frontend/canvas-chat/excalidraw-app/components/ChatPanel.tsx`
 
 ### 3. Implement Backend APIs
 Follow the [API Endpoints Guide](./api-endpoints.md) to implement:
@@ -280,7 +280,7 @@ window.__LLM_BASE_URL__ = 'https://api.embraceboard.com';
 **Frontend:**
 ```bash
 # Development mode
-cd src/canvas-chat
+cd src/frontend/canvas-chat
 yarn install
 yarn dev
 ```

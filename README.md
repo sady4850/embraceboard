@@ -32,7 +32,7 @@ EmbraceBoard is an AI-powered collaborative whiteboard that combines the visual 
 ```bash
 # Start in development mode (with auto-reload)
 ./scripts/canvas-server-dev.sh        # Canvas Server only
-cd src/canvas-chat && yarn dev         # Frontend only
+cd src/frontend/canvas-chat && yarn dev         # Frontend only
 
 # Stop services
 ./scripts/canvas-stack-stop.sh
@@ -200,7 +200,7 @@ MESSAGE_SIZE_LIMIT=5242880  # 5MB
 ```
 
 ### Canvas Chat (Frontend)
-Located in `src/canvas-chat/.env.development`:
+Located in `src/frontend/canvas-chat/.env.development`:
 ```env
 VITE_APP_WS_SERVER_URL=http://localhost:3002
 VITE_APP_PORT=3000
