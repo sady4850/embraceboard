@@ -2,6 +2,21 @@
 CLAUDE-*.md
 .idea/
 
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
 # Runtime files
 logs/
 *.pid

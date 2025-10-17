@@ -34,11 +34,22 @@ if [ ! -d "node_modules" ]; then
 fi
 
 echo "🚀 Starting Canvas Chat dev server on port 5173..."
+echo "   VITE_CANVAS_AUTH_ENABLED=${VITE_CANVAS_AUTH_ENABLED}"
+echo "   VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY:+[set]}"
+echo "   VITE_LLM_SERVICE_URL=${VITE_LLM_SERVICE_URL}"
 # Disable auto-open since the script handles it
 if command -v yarn >/dev/null 2>&1; then
-  nohup yarn vite --host --port 5173 --no-open > "$LOG_FILE" 2>&1 &
+  nohup env \
+    VITE_CANVAS_AUTH_ENABLED="${VITE_CANVAS_AUTH_ENABLED}" \
+    VITE_CLERK_PUBLISHABLE_KEY="${VITE_CLERK_PUBLISHABLE_KEY}" \
+    VITE_LLM_SERVICE_URL="${VITE_LLM_SERVICE_URL}" \
+    yarn vite --host --port 5173 --no-open > "$LOG_FILE" 2>&1 &
 else
-  nohup corepack yarn vite --host --port 5173 --no-open > "$LOG_FILE" 2>&1 &
+  nohup env \
+    VITE_CANVAS_AUTH_ENABLED="${VITE_CANVAS_AUTH_ENABLED}" \
+    VITE_CLERK_PUBLISHABLE_KEY="${VITE_CLERK_PUBLISHABLE_KEY}" \
+    VITE_LLM_SERVICE_URL="${VITE_LLM_SERVICE_URL}" \
+    corepack yarn vite --host --port 5173 --no-open > "$LOG_FILE" 2>&1 &
 fi
 PID=$!
 echo $PID > "$PID_FILE"
