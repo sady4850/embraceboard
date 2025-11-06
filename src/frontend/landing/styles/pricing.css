@@ -80,6 +80,13 @@
   margin-top: var(--spacing-lg);
 }
 
+.pricing-cta-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-lg);
+}
+
 .pricing-upgrade-banner {
   margin-top: var(--spacing-4xl);
   text-align: center;
@@ -106,6 +113,10 @@
 
 @media (max-width: 768px) {
   .pricing-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-cta-group {
     grid-template-columns: 1fr;
   }
 }
