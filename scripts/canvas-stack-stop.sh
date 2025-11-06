@@ -15,6 +15,9 @@ if [ -f "$SCRIPT_DIR/../logs/llm-service.pid" ]; then
   "$SCRIPT_DIR/llm-service-stop.sh" || true
 fi
 
+# Stop App API (always try, not just if PID file exists)
+"$SCRIPT_DIR/app-api-stop.sh" || true
+
 if [ -f "$SCRIPT_DIR/../logs/canvas-server.pid" ]; then
   "$SCRIPT_DIR/canvas-server-stop.sh" || true
 fi
