@@ -49,10 +49,10 @@ async function fetchDodoPaymentsSubscriptions(): Promise<any[]> {
     let subscriptions: any[] = [];
 
     if (typeof dodopaymentsClient.subscriptions?.list === "function") {
-      const response = await dodopaymentsClient.subscriptions.list({});
-      subscriptions = response.data || response.subscriptions || response || [];
-    } else if (typeof dodopaymentsClient.subscriptions?.all === "function") {
-      subscriptions = await dodopaymentsClient.subscriptions.all();
+      const response: any = await dodopaymentsClient.subscriptions.list({});
+      subscriptions = response.data || response.subscriptions || (Array.isArray(response) ? response : []);
+    } else if (typeof (dodopaymentsClient.subscriptions as any)?.all === "function") {
+      subscriptions = await (dodopaymentsClient.subscriptions as any).all();
     } else {
       console.warn(
         "⚠️  Could not find subscriptions.list() method. " +
@@ -109,8 +109,6 @@ async function reconcileSubscription(
       dodopaymentsSub.customer?.customer_id ||
       dodopaymentsSub.customer_id ||
       dodopaymentsSub.customer?.id;
-    const productId =
-      dodopaymentsSub.product_id || dodopaymentsSub.product?.product_id;
     const status = dodopaymentsSub.status || "active";
     const metadata = dodopaymentsSub.metadata || {};
     const userId = metadata.user_id || metadata.userId;
@@ -161,13 +159,13 @@ async function reconcileSubscription(
     periodEnd.setMonth(periodEnd.getMonth() + 1);
 
     // Fetch price from DodoPayments API
-    const productId = dodopaymentsSub.product_id || config.dodopayments.priceIds.proMonthly;
+    const subscriptionProductId = dodopaymentsSub.product_id || config.dodopayments.priceIds.proMonthly;
     let pricePerPeriodCents: number;
     try {
-      const pricingData = await dodopaymentsService.getProductPrice(productId);
+      const pricingData = await dodopaymentsService.getProductPrice(subscriptionProductId);
       pricePerPeriodCents = pricingData.pricePerPeriodCents;
     } catch (error) {
-      console.error(`Failed to fetch product price for ${productId}:`, error);
+      console.error(`Failed to fetch product price for ${subscriptionProductId}:`, error);
       // Try to extract from subscription data as fallback
       pricePerPeriodCents = 
         dodopaymentsSub.amount || 
@@ -176,7 +174,7 @@ async function reconcileSubscription(
       
       if (pricePerPeriodCents === 0) {
         throw new Error(
-          `Failed to fetch product price and no price found in subscription data for product ${productId}`,
+          `Failed to fetch product price and no price found in subscription data for product ${subscriptionProductId}`,
         );
       }
       console.warn(
@@ -191,7 +189,7 @@ async function reconcileSubscription(
         where: { id: existing.id },
         data: {
           dodopaymentsCustomerId: customerId || existing.dodopaymentsCustomerId,
-          dodopaymentsPriceId: productId || existing.dodopaymentsPriceId,
+          dodopaymentsPriceId: subscriptionProductId || existing.dodopaymentsPriceId,
           status: status,
           currentPeriodStart: periodStart,
           currentPeriodEnd: periodEnd,
@@ -226,7 +224,7 @@ async function reconcileSubscription(
           userId: targetUserId,
           dodopaymentsSubscriptionId: subscriptionId,
           dodopaymentsCustomerId: customerId || null,
-          dodopaymentsPriceId: productId || null,
+          dodopaymentsPriceId: subscriptionProductId || null,
           status: status,
           tier: "pro",
           billingInterval,
