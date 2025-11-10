@@ -5,10 +5,72 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_DIR="$SCRIPT_DIR/../logs"
 DEV_SERVER_URL="http://localhost:5173"
 
+DEFAULT_PUBLIC_URL=""
+PUBLIC_URL="${DEV_PUBLIC_URL:-${DEFAULT_PUBLIC_URL}}"
+
+trim_trailing_slash() {
+  local value="$1"
+  if [[ -n "$value" ]]; then
+    # shellcheck disable=SC2001
+    value="$(echo "$value" | sed 's:/*$::')"
+  fi
+  echo "$value"
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --public-url)
+      if [[ -z "${2:-}" ]]; then
+        echo "❌ Missing value for --public-url" >&2
+        exit 1
+      fi
+      PUBLIC_URL="$2"
+      shift 2
+      ;;
+    *)
+      echo "❌ Unknown argument: $1" >&2
+      echo "Usage: $0 [--public-url https://your-tunnel.example]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+PUBLIC_URL="$(trim_trailing_slash "$PUBLIC_URL")"
+
+DEFAULT_FRONTEND_URL="http://localhost:5173"
+
+build_cors_origins() {
+  local origins=("$DEFAULT_FRONTEND_URL")
+  local cors
+  if [[ -n "$PUBLIC_URL" ]]; then
+    origins+=("$PUBLIC_URL")
+  fi
+
+  cors="${origins[0]}"
+  for origin in "${origins[@]:1}"; do
+    if [[ "$cors" != *"$origin"* ]]; then
+      cors+=",$origin"
+    fi
+  done
+  echo "$cors"
+}
+
+export CORS_ORIGINS="${CORS_ORIGINS:-$(build_cors_origins)}"
+
+if [[ -n "$PUBLIC_URL" ]]; then
+  export FRONTEND_URL="$PUBLIC_URL"
+  export CHECKOUT_SUCCESS_URL="${PUBLIC_URL}/pricing?subscribed=true"
+  export CHECKOUT_CANCEL_URL="${PUBLIC_URL}/pricing?checkout=cancelled"
+  export VITE_APP_PLUS_APP="$PUBLIC_URL"
+  export VITE_AUTH_SERVICE_URL="$PUBLIC_URL"
+fi
+
 mkdir -p "$LOG_DIR"
 
 export VITE_LLM_SERVICE_URL="${VITE_LLM_SERVICE_URL:-http://localhost:3001}"
 export VITE_CANVAS_AUTH_ENABLED="${VITE_CANVAS_AUTH_ENABLED:-1}"
+export VITE_APP_API_URL="${VITE_APP_API_URL:-http://localhost:8787}"
+export VITE_SESSION_ENDPOINT="${VITE_SESSION_ENDPOINT:-/api/session}"
 # Set Clerk publishable key explicitly for dev AuthShell
 export VITE_CLERK_PUBLISHABLE_KEY="pk_test_ZXF1YWwtc3RpbmdyYXktOTAuY2xlcmsuYWNjb3VudHMuZGV2JA"
 
@@ -16,7 +78,13 @@ if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
   echo "⚠️  VITE_CLERK_PUBLISHABLE_KEY not set — AuthShell will be disabled."
 fi
 
-echo "🚀 Starting EmbraceBoard stack (canvas-server + llm-service + dev frontend)..."
+echo "🚀 Starting EmbraceBoard stack (canvas-server + llm-service + app-api + dev frontend)..."
+echo "   CORS_ORIGINS=${CORS_ORIGINS}"
+if [[ -n "$PUBLIC_URL" ]]; then
+  echo "   Public tunnel: $PUBLIC_URL"
+fi
+echo "   CHECKOUT_SUCCESS_URL=${CHECKOUT_SUCCESS_URL}"
+echo "   CHECKOUT_CANCEL_URL=${CHECKOUT_CANCEL_URL}"
 
 # Start Canvas Server
 "$SCRIPT_DIR/canvas-server-start.sh"
@@ -24,6 +92,10 @@ echo "🚀 Starting EmbraceBoard stack (canvas-server + llm-service + dev fronte
 # Start LLM service
 echo "Starting llm-service..."
 "$SCRIPT_DIR/llm-service-start.sh"
+
+# Start App API (subscription management)
+echo "Starting app-api..."
+"$SCRIPT_DIR/app-api-start.sh"
 
 # Start Excalidraw dev server
 "$SCRIPT_DIR/canvas-chat-dev-start.sh"

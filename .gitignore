@@ -19,6 +19,7 @@ build/
 
 # Runtime files
 logs/
+src/logs/
 *.pid
 
 # Terminal session logs

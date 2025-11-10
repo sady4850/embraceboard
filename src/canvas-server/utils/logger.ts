@@ -3,7 +3,8 @@ import { join } from 'path';
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-const LOG_DIR = join(__dirname, '..', '..', '..', 'logs');
+// Use process.cwd() to always resolve from project root, regardless of compilation
+const LOG_DIR = join(process.cwd(), 'logs');
 const LOG_FILE = join(LOG_DIR, 'canvas-server.log');
 
 function ensureLogDir(): void {
