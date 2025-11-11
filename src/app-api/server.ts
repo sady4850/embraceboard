@@ -68,7 +68,9 @@ app.use(
       // Reject all other origins
       return callback(new Error("CORS: origin not allowed"));
     },
-    credentials: config.nodeEnv !== "production", // Enable credentials in development only
+    // Enable credentials so browsers sending credentials: 'include' pass CORS checks
+    // Safe due to strict origin allow-list
+    credentials: true,
     methods: ["GET", "POST", "DELETE", "PUT", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     maxAge: 600, // 10 minutes preflight cache
