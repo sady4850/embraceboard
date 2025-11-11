@@ -49,6 +49,7 @@ Edit `.env` and fill in your credentials:
 - `CLERK_SECRET_KEY` - From Clerk dashboard
 - `DODOPAYMENTS_API_KEY`, `DODOPAYMENTS_ENV`, `DODOPAYMENTS_WEBHOOK_KEY`, `DODOPAYMENTS_PRICE_ID_PRO_MONTHLY`
 - `INTERNAL_API_KEY` - Generate with `openssl rand -hex 32`
+- `PAYWALL_BYPASS_USER_IDS` - Comma-separated Clerk user IDs that should skip the paywall
 
 ### 3. Set Up Database
 
@@ -155,6 +156,7 @@ See `.env.example` for full list of required environment variables.
 - `DATABASE_URL`
 - `CLERK_SECRET_KEY`
 - `INTERNAL_API_KEY`
+- `PAYWALL_BYPASS_USER_IDS` (optional, comma-separated list of Clerk user IDs that should bypass the paywall)
 
 ### Required for Production
 
