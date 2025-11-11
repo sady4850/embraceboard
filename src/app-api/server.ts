@@ -48,10 +48,10 @@ app.use(
 // Health check endpoint
 app.get("/health", (_req: Request, res: Response) => {
   const paymentHealthy = isPaymentProviderHealthy();
-  
+
   const status = paymentHealthy ? "healthy" : "degraded";
   const statusCode = paymentHealthy ? 200 : 503;
-  
+
   res.status(statusCode).json({
     status,
     service: "app-api",
@@ -88,8 +88,8 @@ app.use((req: Request, res: Response) => {
 app.use(errorHandler);
 
 // Start server
-// Listen on 127.0.0.1 (IPv4) instead of ::1 (IPv6) for better compatibility with tunnels
-const server = app.listen(PORT, "127.0.0.1", () => {
+// Bind to all interfaces so container platforms (e.g., Railway) can route traffic in
+const server = app.listen(PORT, "0.0.0.0", () => {
   console.log(`🚀 App API server running on port ${PORT}`);
   console.log(`📍 Environment: ${process.env.NODE_ENV || "development"}`);
   console.log(`🔗 Health check: http://localhost:${PORT}/health`);
