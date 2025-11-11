@@ -23,15 +23,39 @@ if (config.dodopayments.webhookKey) {
   webhookVerifier = new Webhook(config.dodopayments.webhookKey);
 }
 
-// Middleware to parse raw body for signature verification
+// Middleware to parse raw body for signature verification with size limit
 router.use((req: Request, res: Response, next) => {
-  // Store raw body for signature verification
+  const MAX_BYTES = 256 * 1024; // 256KB max webhook body size
   let rawBody = "";
+  let bytes = 0;
+  let aborted = false;
+
   req.setEncoding("utf8");
+
   req.on("data", (chunk) => {
+    if (aborted) return; // Stop processing if already aborted
+
+    bytes += Buffer.byteLength(chunk, "utf8");
+
+    // Fast-fail if size exceeded
+    if (bytes > MAX_BYTES) {
+      aborted = true;
+      req.removeAllListeners("data");
+      req.removeAllListeners("end");
+      res.status(413).json({
+        error: "Payload Too Large",
+        message: `Webhook body exceeds maximum size of ${MAX_BYTES} bytes`,
+      });
+      req.destroy(); // Close connection
+      return;
+    }
+
     rawBody += chunk;
   });
+
   req.on("end", () => {
+    if (aborted) return; // Already handled
+
     (req as any).rawBody = rawBody;
     try {
       req.body = JSON.parse(rawBody);
@@ -106,7 +130,7 @@ router.post("/dodopayments", async (req: Request, res: Response) => {
     } catch (error) {
       // Record failure for circuit breaker tracking
       recordSignatureFailure();
-      
+
       console.error("❌ Invalid DodoPayments webhook signature");
       console.error("🔍 Signature verification failed - possible causes:");
       console.error(
@@ -116,7 +140,7 @@ router.post("/dodopayments", async (req: Request, res: Response) => {
       console.error(
         "   3. Webhook timestamp is too old (replay attack prevention)",
       );
-      
+
       // Emit structured error for monitoring/alerting
       console.error("🚨 WEBHOOK_SIGNATURE_VERIFICATION_FAILED", {
         webhookId,
@@ -131,7 +155,7 @@ router.post("/dodopayments", async (req: Request, res: Response) => {
           },
         },
       });
-      
+
       return res.status(401).json({
         error: "Invalid signature",
         message: "Webhook signature verification failed",
@@ -142,7 +166,9 @@ router.post("/dodopayments", async (req: Request, res: Response) => {
     const eventType = payload.type;
     const data = payload.data;
 
-    console.log(`📨 Received DodoPayments webhook: ${eventType} (${webhookId})`);
+    console.log(
+      `📨 Received DodoPayments webhook: ${eventType} (${webhookId})`,
+    );
 
     // ============================================
     // IDEMPOTENCY CHECK - Prevent duplicate processing
@@ -154,14 +180,14 @@ router.post("/dodopayments", async (req: Request, res: Response) => {
     };
 
     const startResult = await startWebhookProcessing(webhookData);
-    
+
     if (!startResult.success) {
       // This webhook has already been processed
       console.log(`✓ Duplicate webhook ignored: ${webhookId}`);
-      return res.status(200).json({ 
-        received: true, 
+      return res.status(200).json({
+        received: true,
         duplicate: true,
-        message: 'Webhook already processed'
+        message: "Webhook already processed",
       });
     }
 
@@ -207,27 +233,29 @@ router.post("/dodopayments", async (req: Request, res: Response) => {
       // Mark webhook as failed
       if (eventId) {
         await failWebhookProcessing(
-          eventId, 
-          processingError instanceof Error ? processingError : new Error(String(processingError))
+          eventId,
+          processingError instanceof Error
+            ? processingError
+            : new Error(String(processingError)),
         );
       }
       throw processingError;
     }
   } catch (error) {
     console.error("DodoPayments webhook processing error:", error);
-    
+
     // If we have an eventId but haven't marked it failed yet, do so now
     if (eventId) {
       try {
         await failWebhookProcessing(
-          eventId, 
-          error instanceof Error ? error : new Error(String(error))
+          eventId,
+          error instanceof Error ? error : new Error(String(error)),
         );
       } catch (failError) {
         console.error("Failed to mark webhook as failed:", failError);
       }
     }
-    
+
     return res.status(500).json({ error: "Webhook processing failed" });
   }
 });
@@ -278,7 +306,7 @@ async function createSubscriptionFromPayment(
   }
 
   let billingInterval: "month" | "year" = "month";
-  
+
   // Fetch price from DodoPayments API
   let pricePerPeriodCents: number;
   try {
@@ -287,12 +315,9 @@ async function createSubscriptionFromPayment(
   } catch (error) {
     console.error("Failed to fetch product price in webhook handler:", error);
     // Try to extract from webhook payload as fallback
-    pricePerPeriodCents = 
-      data.amount || 
-      data.subscription?.amount || 
-      data.price?.amount ||
-      0;
-    
+    pricePerPeriodCents =
+      data.amount || data.subscription?.amount || data.price?.amount || 0;
+
     if (pricePerPeriodCents === 0) {
       throw new Error(
         `Failed to fetch product price and no price found in webhook payload for product ${productId}`,
@@ -432,7 +457,9 @@ async function handleSubscriptionRenewal(data: any, _payload: any) {
       },
     });
 
-    console.log(`✅ Quota reset for user ${subscription.userId} after renewal (transaction)`);
+    console.log(
+      `✅ Quota reset for user ${subscription.userId} after renewal (transaction)`,
+    );
   });
 }
 
@@ -454,7 +481,7 @@ async function handleSubscriptionActive(data: any, payload: any) {
   const productId = data.product_id;
 
   let billingInterval: "month" | "year" = "month";
-  
+
   // Fetch price from DodoPayments API
   let pricePerPeriodCents: number;
   if (productId) {
@@ -462,14 +489,14 @@ async function handleSubscriptionActive(data: any, payload: any) {
       const pricingData = await dodopaymentsService.getProductPrice(productId);
       pricePerPeriodCents = pricingData.pricePerPeriodCents;
     } catch (error) {
-      console.error("Failed to fetch product price in subscription.active handler:", error);
+      console.error(
+        "Failed to fetch product price in subscription.active handler:",
+        error,
+      );
       // Try to extract from webhook payload as fallback
-      pricePerPeriodCents = 
-        data.amount || 
-        data.subscription?.amount || 
-        data.price?.amount ||
-        0;
-      
+      pricePerPeriodCents =
+        data.amount || data.subscription?.amount || data.price?.amount || 0;
+
       if (pricePerPeriodCents === 0) {
         throw new Error(
           `Failed to fetch product price and no price found in webhook payload for product ${productId}`,
@@ -483,10 +510,13 @@ async function handleSubscriptionActive(data: any, payload: any) {
     // No product ID - use default monthly price ID
     const defaultProductId = config.dodopayments.priceIds.proMonthly;
     if (defaultProductId) {
-      const pricingData = await dodopaymentsService.getProductPrice(defaultProductId);
+      const pricingData =
+        await dodopaymentsService.getProductPrice(defaultProductId);
       pricePerPeriodCents = pricingData.pricePerPeriodCents;
     } else {
-      throw new Error("No product ID in webhook and no default product ID configured");
+      throw new Error(
+        "No product ID in webhook and no default product ID configured",
+      );
     }
   }
 

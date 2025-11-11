@@ -12,6 +12,17 @@ const parseCsvList = (value?: string | null) =>
         .filter((entry) => entry.length > 0)
     : [];
 
+// Normalize URL to origin form (protocol://host:port, no trailing slash or path)
+export const normalizeOrigin = (url: string): string => {
+  try {
+    const parsed = new URL(url);
+    return parsed.origin; // Returns protocol://host:port
+  } catch {
+    // If invalid URL, return as-is
+    return url;
+  }
+};
+
 export const config = {
   // Server
   nodeEnv: process.env.NODE_ENV || "development",
@@ -58,6 +69,11 @@ export const config = {
 
   // Frontend URLs
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
+  frontendUrls: parseCsvList(
+    process.env.FRONTEND_URLS ||
+      process.env.FRONTEND_URL ||
+      "http://localhost:5173",
+  ).map(normalizeOrigin), // Normalize to origin form (no trailing slash)
 
   // Paywall bypass
   paywallBypassUserIds: parseCsvList(process.env.PAYWALL_BYPASS_USER_IDS),
@@ -95,13 +111,27 @@ export function validateConfig() {
     );
   }
 
-  // Warn about optional but recommended variables
-  if (!config.clerk.secretKey) {
+  // Production: Require CLERK_SECRET_KEY
+  if (config.nodeEnv === "production") {
+    if (!config.clerk.secretKey) {
+      throw new Error(
+        "CLERK_SECRET_KEY is required in production but not set. " +
+          "Set it in your environment variables to enable authentication.",
+      );
+    }
+  } else if (!config.clerk.secretKey) {
     console.warn("⚠️  CLERK_SECRET_KEY not set - authentication will not work");
   }
 
   // Validate DodoPayments configuration - FAIL FAST on misconfiguration
-  if (!config.dodopayments.apiKey) {
+  if (config.nodeEnv === "production") {
+    if (!config.dodopayments.apiKey) {
+      throw new Error(
+        "DODOPAYMENTS_API_KEY is required in production but not set. " +
+          "Set it in your environment variables to enable payment processing.",
+      );
+    }
+  } else if (!config.dodopayments.apiKey) {
     console.warn(
       "⚠️  DODOPAYMENTS_API_KEY not set - DodoPayments payments will not work",
     );
@@ -113,7 +143,7 @@ export function validateConfig() {
     if (config.nodeEnv === "production") {
       throw new Error(
         "DODOPAYMENTS_WEBHOOK_KEY is required in production but not set. " +
-        "Set it in your environment variables to enable webhook signature verification.",
+          "Set it in your environment variables to enable webhook signature verification.",
       );
     } else {
       console.warn(
@@ -123,7 +153,7 @@ export function validateConfig() {
   } else if (!config.dodopayments.webhookKey.startsWith("whsec_")) {
     throw new Error(
       `DODOPAYMENTS_WEBHOOK_KEY must start with "whsec_" but got: ${config.dodopayments.webhookKey.substring(0, 20)}... ` +
-      "Please verify the webhook key from your DodoPayments dashboard.",
+        "Please verify the webhook key from your DodoPayments dashboard.",
     );
   } else {
     console.log("✓ Webhook key configured (format validated)");
@@ -134,7 +164,7 @@ export function validateConfig() {
     if (config.nodeEnv === "production") {
       throw new Error(
         "DODOPAYMENTS_PRICE_ID_PRO_MONTHLY is required in production but not set. " +
-        "Set it in your environment variables to enable checkout functionality.",
+          "Set it in your environment variables to enable checkout functionality.",
       );
     } else {
       console.warn(
@@ -149,10 +179,30 @@ export function validateConfig() {
     `✓ Payment provider: DodoPayments (${config.dodopayments.environment})`,
   );
 
-  if (!config.internalApiKey) {
+  // Production: Require INTERNAL_API_KEY
+  if (config.nodeEnv === "production") {
+    if (!config.internalApiKey) {
+      throw new Error(
+        "INTERNAL_API_KEY is required in production but not set. " +
+          "Set it in your environment variables to enable internal service communication.",
+      );
+    }
+  } else if (!config.internalApiKey) {
     console.warn(
       "⚠️  INTERNAL_API_KEY not set - internal service communication will not work",
     );
+  }
+
+  // Production: Require FRONTEND_URL to be HTTPS and not wildcard
+  if (config.nodeEnv === "production") {
+    const url = config.frontendUrl;
+    const isHttps = /^https:\/\//i.test(url);
+    if (!isHttps || url === "*") {
+      throw new Error(
+        "FRONTEND_URL must be a specific HTTPS origin in production. " +
+          `Got: ${url}. Set it to a proper HTTPS URL (e.g., https://yourdomain.com).`,
+      );
+    }
   }
 
   if (config.paywallBypassUserIds.length > 0) {

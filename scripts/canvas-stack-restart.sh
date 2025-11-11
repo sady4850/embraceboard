@@ -53,7 +53,7 @@ build_cors_origins() {
   echo "$cors"
 }
 
-export CORS_ORIGINS="${CORS_ORIGINS:-$(build_cors_origins)}"
+export FRONTEND_URLS="${FRONTEND_URLS:-$(build_cors_origins)}"
 
 export VITE_LLM_SERVICE_URL="${VITE_LLM_SERVICE_URL:-http://localhost:3001}"
 export VITE_CANVAS_AUTH_ENABLED="${VITE_CANVAS_AUTH_ENABLED:-1}"
@@ -75,7 +75,7 @@ if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
 fi
 
 echo "🔄 Restarting EmbraceBoard stack..."
-echo "   CORS_ORIGINS=${CORS_ORIGINS}"
+echo "   FRONTEND_URLS=${FRONTEND_URLS}"
 if [[ -n "$PUBLIC_URL" ]]; then
   echo "   Public tunnel: $PUBLIC_URL"
 fi

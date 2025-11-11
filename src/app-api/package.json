@@ -20,12 +20,14 @@
   },
   "dependencies": {
     "@clerk/express": "^1.0.0",
-    "dodopayments": "^1.0.0",
     "@prisma/client": "^5.22.0",
-    "prisma": "^5.22.0",
     "cors": "^2.8.5",
+    "dodopayments": "^1.0.0",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "prisma": "^5.22.0",
     "standardwebhooks": "^1.0.0",
     "zod": "^3.23.0"
   },

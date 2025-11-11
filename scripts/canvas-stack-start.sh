@@ -55,7 +55,7 @@ build_cors_origins() {
   echo "$cors"
 }
 
-export CORS_ORIGINS="${CORS_ORIGINS:-$(build_cors_origins)}"
+export FRONTEND_URLS="${FRONTEND_URLS:-$(build_cors_origins)}"
 
 if [[ -n "$PUBLIC_URL" ]]; then
   export FRONTEND_URL="$PUBLIC_URL"
@@ -79,7 +79,7 @@ if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
 fi
 
 echo "🚀 Starting EmbraceBoard stack (canvas-server + llm-service + app-api + dev frontend)..."
-echo "   CORS_ORIGINS=${CORS_ORIGINS}"
+echo "   FRONTEND_URLS=${FRONTEND_URLS}"
 if [[ -n "$PUBLIC_URL" ]]; then
   echo "   Public tunnel: $PUBLIC_URL"
 fi
