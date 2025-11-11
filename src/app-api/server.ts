@@ -25,7 +25,7 @@ const PORT = config.port;
 // CORS configuration
 app.use(
   cors({
-    origin: config.corsOrigins,
+    origin: config.frontendUrl,
     credentials: true,
   }),
 );

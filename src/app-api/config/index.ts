@@ -50,7 +50,6 @@ export const config = {
 
   // Frontend URLs
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
-  corsOrigins: (process.env.CORS_ORIGINS || "http://localhost:5173").split(","),
 
   // Subscription Tiers
   tiers: {
@@ -98,33 +97,46 @@ export function validateConfig() {
   }
 
   // Validate webhook key format - must start with whsec_
+  // Required in production, optional in development
   if (!config.dodopayments.webhookKey) {
-    throw new Error(
-      "DODOPAYMENTS_WEBHOOK_KEY is required but not set. " +
-      "Set it in your .env file to enable webhook signature verification.",
-    );
-  }
-
-  if (!config.dodopayments.webhookKey.startsWith("whsec_")) {
+    if (config.nodeEnv === "production") {
+      throw new Error(
+        "DODOPAYMENTS_WEBHOOK_KEY is required in production but not set. " +
+        "Set it in your environment variables to enable webhook signature verification.",
+      );
+    } else {
+      console.warn(
+        "⚠️  DODOPAYMENTS_WEBHOOK_KEY not set - webhook signature verification disabled (development mode)",
+      );
+    }
+  } else if (!config.dodopayments.webhookKey.startsWith("whsec_")) {
     throw new Error(
       `DODOPAYMENTS_WEBHOOK_KEY must start with "whsec_" but got: ${config.dodopayments.webhookKey.substring(0, 20)}... ` +
       "Please verify the webhook key from your DodoPayments dashboard.",
     );
+  } else {
+    console.log("✓ Webhook key configured (format validated)");
   }
 
   // Validate price ID is set
   if (!config.dodopayments.priceIds.proMonthly) {
-    throw new Error(
-      "DODOPAYMENTS_PRICE_ID_PRO_MONTHLY is required but not set. " +
-      "Set it in your .env file to enable checkout functionality.",
-    );
+    if (config.nodeEnv === "production") {
+      throw new Error(
+        "DODOPAYMENTS_PRICE_ID_PRO_MONTHLY is required in production but not set. " +
+        "Set it in your environment variables to enable checkout functionality.",
+      );
+    } else {
+      console.warn(
+        "⚠️  DODOPAYMENTS_PRICE_ID_PRO_MONTHLY not set - checkout functionality disabled (development mode)",
+      );
+    }
+  } else {
+    console.log("✓ Price ID configured");
   }
 
   console.log(
     `✓ Payment provider: DodoPayments (${config.dodopayments.environment})`,
   );
-  console.log("✓ Webhook key configured (format validated)");
-  console.log("✓ Price ID configured");
 
   if (!config.internalApiKey) {
     console.warn(
