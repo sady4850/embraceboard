@@ -43,8 +43,7 @@ export async function getCustomerPortalUrl(
     }
 
     // Create customer portal session
-    const frontendBaseUrl = config.frontendUrl.replace(/\/$/, "");
-    const returnUrl = `${frontendBaseUrl}/settings`;
+    const returnUrl = `${config.frontendUrl}/settings`;
     const portalParams: Record<string, unknown> = {
       return_url: returnUrl,
       cancel_url: returnUrl,
