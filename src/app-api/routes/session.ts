@@ -1,8 +1,8 @@
 import { Router, Response } from 'express';
-import { authenticateClerk } from '../middleware/auth';
-import { AuthenticatedRequest } from '../types';
-import { config } from '../config';
-import { prisma } from '../server';
+import { authenticateClerk } from "../middleware/auth";
+import { AuthenticatedRequest } from "../types";
+import { config, shouldBypassPaywall } from "../config";
+import { prisma } from "../server";
 
 const router = Router();
 
@@ -10,7 +10,7 @@ const router = Router();
  * GET /api/session
  * Returns current user session with subscription and quota information from database
  */
-router.get('/', authenticateClerk, async (req: AuthenticatedRequest, res: Response) => {
+router.get("/", authenticateClerk, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const clerkUserId = req.auth!.userId;
 
@@ -25,14 +25,74 @@ router.get('/', authenticateClerk, async (req: AuthenticatedRequest, res: Respon
 
     if (!user) {
       return res.status(404).json({
-        error: 'Not Found',
-        message: 'User not found',
+        error: "Not Found",
+        message: "User not found",
       });
     }
 
     // Check if user has an active subscription
-    const hasActiveSubscription = user.subscription?.status === 'active';
-    const premium = hasActiveSubscription;
+    const bypassPaywall = shouldBypassPaywall(clerkUserId);
+    const hasActiveSubscription = user.subscription?.status === "active";
+    const premium = hasActiveSubscription || bypassPaywall;
+
+    const features = {
+      hasExport: config.tiers.pro.hasExport,
+      hasHistory: config.tiers.pro.hasHistory,
+      canUseGPT4: config.tiers.pro.canUseGPT4,
+    };
+
+    const tokensUsed = user.usageQuota?.aiTokensUsed || 0;
+    const messagesUsed = user.usageQuota?.aiMessagesUsed || 0;
+
+    const quota = {
+      tokens: {
+        used: tokensUsed,
+        limit: config.tiers.pro.tokensPerMonth,
+        remaining: Math.max(0, config.tiers.pro.tokensPerMonth - tokensUsed),
+        percentUsed: Math.round((tokensUsed / config.tiers.pro.tokensPerMonth) * 100),
+        conversationsRemaining: Math.max(
+          0,
+          Math.floor((config.tiers.pro.tokensPerMonth - tokensUsed) / 1500),
+        ),
+      },
+      aiMessages: {
+        used: messagesUsed,
+        limit: config.tiers.pro.aiMessages,
+        remaining: Math.max(0, config.tiers.pro.aiMessages - messagesUsed),
+        percentUsed: Math.round((messagesUsed / config.tiers.pro.aiMessages) * 100),
+      },
+    };
+
+    const subscription =
+      user.subscription && hasActiveSubscription
+        ? {
+            tier: user.subscription.tier as "pro",
+            status: user.subscription.status as
+              | "active"
+              | "canceled"
+              | "past_due"
+              | "trialing"
+              | "expired",
+            billingInterval: user.subscription.billingInterval as "month" | "year",
+            currentPeriodEnd: user.subscription.currentPeriodEnd.toISOString(),
+            cancelAtPeriodEnd: user.subscription.cancelAtPeriodEnd,
+            features,
+            quota,
+          }
+        : bypassPaywall
+          ? {
+              tier: "pro" as const,
+              status: "active" as const,
+              billingInterval:
+                user.subscription?.billingInterval === "year" ? "year" : ("month" as const),
+              currentPeriodEnd: new Date(
+                Date.now() + 30 * 24 * 60 * 60 * 1000,
+              ).toISOString(),
+              cancelAtPeriodEnd: false,
+              features,
+              quota,
+            }
+          : undefined;
 
     // Build session response matching frontend PremiumSession interface
     const session = {
@@ -40,43 +100,15 @@ router.get('/', authenticateClerk, async (req: AuthenticatedRequest, res: Respon
       email: user.email,
       displayName: user.displayName,
       premium,
-      ...(user.subscription && hasActiveSubscription ? {
-        subscription: {
-          tier: user.subscription.tier as 'pro',
-          status: user.subscription.status as 'active' | 'canceled' | 'past_due' | 'trialing' | 'expired',
-          billingInterval: user.subscription.billingInterval as 'month' | 'year',
-          currentPeriodEnd: user.subscription.currentPeriodEnd.toISOString(),
-          cancelAtPeriodEnd: user.subscription.cancelAtPeriodEnd,
-          features: {
-            hasExport: config.tiers.pro.hasExport,
-            hasHistory: config.tiers.pro.hasHistory,
-            canUseGPT4: config.tiers.pro.canUseGPT4,
-          },
-          quota: {
-            tokens: {
-              used: user.usageQuota?.aiTokensUsed || 0,
-              limit: config.tiers.pro.tokensPerMonth,
-              remaining: Math.max(0, config.tiers.pro.tokensPerMonth - (user.usageQuota?.aiTokensUsed || 0)),
-              percentUsed: Math.round(((user.usageQuota?.aiTokensUsed || 0) / config.tiers.pro.tokensPerMonth) * 100),
-              conversationsRemaining: Math.floor((config.tiers.pro.tokensPerMonth - (user.usageQuota?.aiTokensUsed || 0)) / 1500),
-            },
-            aiMessages: {
-              used: user.usageQuota?.aiMessagesUsed || 0,
-              limit: config.tiers.pro.aiMessages,
-              remaining: Math.max(0, config.tiers.pro.aiMessages - (user.usageQuota?.aiMessagesUsed || 0)),
-              percentUsed: Math.round(((user.usageQuota?.aiMessagesUsed || 0) / config.tiers.pro.aiMessages) * 100),
-            },
-          },
-        },
-      } : {}),
+      ...(subscription ? { subscription } : {}),
     };
 
     return res.status(200).json(session);
   } catch (error) {
-    console.error('Session error:', error);
+    console.error("Session error:", error);
     return res.status(500).json({
-      error: 'Internal Server Error',
-      message: 'Failed to fetch session',
+      error: "Internal Server Error",
+      message: "Failed to fetch session",
     });
   }
 });

@@ -4,6 +4,14 @@ import path from "path";
 // Load .env from project root
 dotenv.config({ path: path.resolve(process.cwd(), ".env") });
 
+const parseCsvList = (value?: string | null) =>
+  value
+    ? value
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length > 0)
+    : [];
+
 export const config = {
   // Server
   nodeEnv: process.env.NODE_ENV || "development",
@@ -50,6 +58,9 @@ export const config = {
 
   // Frontend URLs
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
+
+  // Paywall bypass
+  paywallBypassUserIds: parseCsvList(process.env.PAYWALL_BYPASS_USER_IDS),
 
   // Subscription Tiers
   tiers: {
@@ -143,4 +154,20 @@ export function validateConfig() {
       "⚠️  INTERNAL_API_KEY not set - internal service communication will not work",
     );
   }
+
+  if (config.paywallBypassUserIds.length > 0) {
+    console.log(
+      `✓ Paywall bypass list loaded (${config.paywallBypassUserIds.length} IDs)`,
+    );
+  } else {
+    console.log("ℹ️ Paywall bypass list is empty");
+  }
+}
+
+export function shouldBypassPaywall(clerkUserId?: string | null): boolean {
+  if (!clerkUserId) {
+    return false;
+  }
+
+  return config.paywallBypassUserIds.includes(clerkUserId);
 }
