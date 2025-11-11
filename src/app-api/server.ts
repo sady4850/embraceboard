@@ -1,8 +1,10 @@
 import express, { Express, Request, Response } from "express";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import { clerkMiddleware } from "@clerk/express";
 import { PrismaClient } from "@prisma/client";
-import { config, validateConfig } from "./config";
+import { config, validateConfig, normalizeOrigin } from "./config";
 import { errorHandler } from "./middleware/error-handler";
 import sessionRouter from "./routes/session";
 import subscriptionRouter from "./routes/subscription";
@@ -10,7 +12,6 @@ import webhooksDodoPaymentsRouter from "./routes/webhooks-dodopayments";
 import usageRouter from "./routes/usage";
 import accountRouter from "./routes/account";
 import adminRouter from "./routes/admin";
-import { isPaymentProviderHealthy } from "./services/payment-health.service";
 
 // Validate configuration
 validateConfig();
@@ -22,20 +23,97 @@ export const prisma = new PrismaClient();
 const app: Express = express();
 const PORT = config.port;
 
-// CORS configuration
+// Trust proxy - required when behind reverse proxy/load balancer
+app.set("trust proxy", 1);
+
+// Disable x-powered-by header
+app.disable("x-powered-by");
+
+// Security headers via Helmet
 app.use(
-  cors({
-    origin: config.frontendUrl,
-    credentials: true,
+  helmet({
+    contentSecurityPolicy: false, // CSP not needed for API-only service
   }),
 );
+
+// HSTS (Strict Transport Security) - Production only
+if (config.nodeEnv === "production") {
+  app.use(
+    helmet.hsts({
+      maxAge: 15552000, // 180 days in seconds
+      includeSubDomains: true,
+      preload: true,
+    }),
+  );
+}
+
+// CORS configuration with strict origin validation
+const allowedOrigins = config.frontendUrls;
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow requests with no origin (e.g., mobile apps, curl, server-to-server)
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      // Normalize incoming origin to avoid scheme/port/trailing-slash mismatches
+      const requestOrigin = normalizeOrigin(origin);
+
+      // Check if normalized origin is in allowlist
+      if (allowedOrigins.includes(requestOrigin)) {
+        return callback(null, true);
+      }
+
+      // Reject all other origins
+      return callback(new Error("CORS: origin not allowed"));
+    },
+    credentials: config.nodeEnv !== "production", // Enable credentials in development only
+    methods: ["GET", "POST", "DELETE", "PUT", "PATCH", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    maxAge: 600, // 10 minutes preflight cache
+  }),
+);
+
+// Rate limiting configuration
+// Note: Trust proxy must be set for accurate IP detection behind load balancers (already set above)
+
+// Global API rate limiter - 100 requests per 15 minutes per IP
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // 100 requests per window
+  standardHeaders: true, // Return rate limit info in RateLimit-* headers
+  legacyHeaders: false, // Disable X-RateLimit-* headers
+  message: "Too many requests from this IP, please try again later.",
+});
+
+// Webhook rate limiter - 30 requests per minute per IP
+const webhookLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 requests per window
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: "Too many webhook requests from this IP, please try again later.",
+});
+
+// Admin endpoint rate limiter - 20 requests per 15 minutes per IP
+const adminLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20, // 20 requests per window
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: "Too many admin requests from this IP, please try again later.",
+});
+
+// Apply webhook rate limiter
+app.use("/webhooks/", webhookLimiter);
 
 // Webhooks routes (BEFORE body parsing middleware - needs raw body)
 app.use("/webhooks", webhooksDodoPaymentsRouter); // DodoPayments webhooks
 
-// Body parsing middleware
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+// Body parsing middleware - reduced limits to prevent DoS
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // Clerk authentication middleware (makes auth context available globally)
 app.use(
@@ -45,29 +123,20 @@ app.use(
   }),
 );
 
-// Health check endpoint
+// Health check endpoint - minimal public info
+// Detailed diagnostics available at /api/admin/payment-health (requires internal auth)
 app.get("/health", (_req: Request, res: Response) => {
-  const paymentHealthy = isPaymentProviderHealthy();
-
-  const status = paymentHealthy ? "healthy" : "degraded";
-  const statusCode = paymentHealthy ? 200 : 503;
-
-  res.status(statusCode).json({
-    status,
+  res.status(200).json({
+    status: "ok",
     service: "app-api",
-    environment: config.nodeEnv,
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
-    paymentProvider: {
-      healthy: paymentHealthy,
-      configured: !!(
-        config.dodopayments.apiKey &&
-        config.dodopayments.webhookKey &&
-        config.dodopayments.priceIds.proMonthly
-      ),
-    },
   });
 });
+
+// Apply rate limiters to API routes
+app.use("/api/", apiLimiter); // Global API rate limiter
+app.use("/api/admin/", adminLimiter); // Stricter admin rate limiter
 
 // API Routes
 app.use("/api/session", sessionRouter);

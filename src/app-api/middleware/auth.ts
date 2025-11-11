@@ -17,6 +17,9 @@ export const authenticateClerk = requireAuth();
 /**
  * Middleware to authenticate internal service-to-service requests
  * Expects Authorization header: "Bearer <internal-api-key>"
+ *
+ * Note: In production, INTERNAL_API_KEY is required by config validation.
+ * If somehow missing at runtime, fail closed (unauthorized) rather than 500.
  */
 export function authenticateInternal(
   req: AuthenticatedRequest,
@@ -24,30 +27,23 @@ export function authenticateInternal(
   next: NextFunction,
 ) {
   try {
-    // Check if internal API key is configured
-    if (!config.internalApiKey) {
-      return res.status(500).json({
-        error: "Internal Authentication Not Configured",
-        message: "Internal API key is not configured on this server",
-      });
-    }
-
     // Get token from Authorization header
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({
         error: "Unauthorized",
-        message: "Missing or invalid Authorization header",
+        message: "Authentication required",
       });
     }
 
     const token = authHeader.substring(7); // Remove "Bearer " prefix
 
-    // Verify internal API key
-    if (token !== config.internalApiKey) {
+    // If internal API key is not configured (shouldn't happen in prod due to validation)
+    // or token doesn't match, fail closed with generic unauthorized error
+    if (!config.internalApiKey || token !== config.internalApiKey) {
       return res.status(403).json({
         error: "Forbidden",
-        message: "Invalid internal API key",
+        message: "Access denied",
       });
     }
 
