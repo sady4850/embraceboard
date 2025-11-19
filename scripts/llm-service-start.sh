@@ -12,7 +12,7 @@ mkdir -p "$LOG_DIR"
 
 if [ -f "$PID_FILE" ]; then
   PID=$(cat "$PID_FILE")
-  if ps -p "$PID" >/dev/null 2>&1; then
+  if kill -0 "$PID" >/dev/null 2>&1; then
     echo "⚠️  LLM service already running (PID: $PID)"
     exit 0
   else
@@ -41,7 +41,7 @@ echo "🚀 Starting llm-service..."
 nohup node dist/server.js > "$LOG_FILE" 2>&1 &
 echo $! > "$PID_FILE"
 sleep 1
-if ps -p $(cat "$PID_FILE") >/dev/null 2>&1; then
+if kill -0 "$(cat "$PID_FILE")" >/dev/null 2>&1; then
   echo "✅ LLM service started (PID: $(cat "$PID_FILE"))"
   echo "   Port: ${PORT:-3001}"
   echo "   Logs: tail -f $LOG_FILE"

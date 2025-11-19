@@ -3,6 +3,13 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Load llm-service .env if present
+if [ -f "$SCRIPT_DIR/../src/llm-service/.env" ]; then
+  set -a
+  source "$SCRIPT_DIR/../src/llm-service/.env"
+  set +a
+fi
+
 DEFAULT_PUBLIC_URL=""
 PUBLIC_URL="${DEV_PUBLIC_URL:-${DEFAULT_PUBLIC_URL}}"
 
@@ -91,6 +98,7 @@ rm -f \
   "$SCRIPT_DIR/../logs/canvas-server.log" \
   "$SCRIPT_DIR/../logs/canvas-chat-dev.log" \
   "$SCRIPT_DIR/../logs/llm-service.log" \
+  "$SCRIPT_DIR/../logs/mcp-server.log" \
   "$SCRIPT_DIR/../logs/app-api.log" || true
 
 "$SCRIPT_DIR/canvas-stack-start.sh" \

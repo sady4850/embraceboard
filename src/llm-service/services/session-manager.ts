@@ -1,20 +1,26 @@
 export interface Message {
   id: string;
-  role: 'user' | 'assistant' | 'system';
+  role: 'user' | 'assistant' | 'system' | 'tool';
   content: string;
   timestamp: string;
+  name?: string; // tool name if role === 'tool'
   metadata?: Record<string, any>;
 }
+
+import type { PlannerResponse } from '../types/planner';
 
 export interface StreamContext {
   streamId: string;
   userId: string;
-  plan: any;
+  planId?: string;
+  plan?: PlannerResponse;
   message: string;
+  executorModel?: string;
   canvasContext: any;
   snapshots: any;
+  sessionId?: string;
+  viewerUserId?: string;
   roomId?: string;
-  roomKey?: string;
   createdAt: string;
   expiresAt: string;
 }
@@ -78,4 +84,3 @@ class SessionManager {
 }
 
 export const sessionManager = new SessionManager();
-

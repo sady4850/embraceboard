@@ -29,9 +29,9 @@ class BotRegistry {
   }
 
   register(params: { roomId: string; roomKey: string; username: string; userId: string }): BotRecord {
-    const existing = this.get(params.roomId);
-    if (existing) return existing;
-
+    if (this.byRoom.has(params.roomId)) {
+      this.byRoom.delete(params.roomId);
+    }
     const botId = `bot_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const ttlMin = parseInt(process.env.BOT_REGISTRY_TTL_MINUTES || '60', 10);
     const createdAt = new Date().toISOString();
@@ -68,4 +68,3 @@ class BotRegistry {
 }
 
 export const botRegistry = new BotRegistry();
-
