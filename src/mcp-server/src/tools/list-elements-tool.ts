@@ -5,7 +5,7 @@ import {
   TOOL_JSON_SCHEMA,
   ListElementsParamsSchema,
   ListElementsErrorCode,
-} from '@embraceboard/mcp-contracts';
+} from '@sady4850/mcp-contracts';
 import { LlmInternalClient } from '../clients/llm-internal-client';
 import { logger } from '../logger';
 import { getCurrentRoomId } from '../room-context';

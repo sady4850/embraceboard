@@ -8,7 +8,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { CONTRACTS_VERSION } from '@embraceboard/mcp-contracts';
+import { CONTRACTS_VERSION } from '@sady4850/mcp-contracts';
 import { loadConfig } from './config';
 import { logger } from './logger';
 import { LlmInternalClient } from './clients/llm-internal-client';

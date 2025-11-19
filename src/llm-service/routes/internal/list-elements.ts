@@ -5,7 +5,7 @@ import {
   Viewport,
   ViewportWithTimestamp,
   UsedViewport,
-} from '@embraceboard/mcp-contracts';
+} from '@sady4850/mcp-contracts';
 import { internalAuth } from '../../middleware/internal-auth';
 import { sceneMirrorService, RoomNotReadyError } from '../../services/scene-mirror.service';
 import { elementFilterService } from '../../services/element-filter.service';

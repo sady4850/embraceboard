@@ -16,7 +16,7 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "@embraceboard/mcp-contracts": "file:../../packages/mcp-contracts",
+    "@sady4850/mcp-contracts": "^1.0.2",
     "@modelcontextprotocol/sdk": "^1.0.4",
     "dotenv": "^17.2.3",
     "zod": "^3.23.0"

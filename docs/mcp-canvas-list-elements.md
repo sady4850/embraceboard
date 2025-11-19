@@ -159,7 +159,7 @@ To work with a different room, update the `--room-id` argument in the config and
   - `src/mcp-server/tools/list_elements.ts` — tool registration that uses the contract.
 - Sharing with llm-service:
   - Prefer a workspace package (e.g., `packages/contracts`) re-exporting these schemas/types.
-  - Alternatively, publish/export `@embraceboard/mcp-contracts` from mcp-server and import in llm-service.
+  - Alternatively, publish/export `@sady4850/mcp-contracts` from mcp-server and import in llm-service.
 - Versioning:
   - Export `export const TOOL_VERSION = '1.0.0'` alongside schemas. Bump on breaking changes.
   - Log the version in both services on startup.
@@ -816,7 +816,7 @@ import { io, Socket } from 'socket.io-client';
 import { botRegistry } from './bot-registry';
 import { sceneMirrorService } from './scene-mirror.service';
 import { decryptMessage, parseDecryptedPayload } from '../utils/crypto';
-import { ExcalidrawElement } from '@embraceboard/mcp-contracts';
+import { ExcalidrawElement } from '@sady4850/mcp-contracts';
 
 interface BotConnection {
   socket: Socket;

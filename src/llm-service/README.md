@@ -45,3 +45,13 @@ Copy `.env.example` to `.env` and fill required keys.
 
 - This service uses in‑memory storage and is not horizontally scalable.
 - SSE endpoint uses a short‑lived query token (`aud=llm-sse`).
+
+## Private packages
+
+`@sady4850/mcp-contracts` is installed from GitHub Packages. Before running `yarn install`, configure npm auth by exporting a token with `read:packages` access:
+
+```bash
+export GITHUB_PACKAGES_TOKEN=ghp_xxx
+```
+
+The local `.npmrc` (and the copy checked into this directory) routes the `@sady4850` scope to `https://npm.pkg.github.com`, so as long as the token is exported the install will work locally and in Railway.

@@ -1,9 +1,21 @@
 {
-  "name": "@embraceboard/mcp-contracts",
-  "version": "1.0.0",
+  "name": "@sady4850/mcp-contracts",
+  "version": "1.0.2",
   "description": "Shared MCP tool contracts for EmbraceBoard",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sady4850/embraceboard.git",
+    "directory": "packages/mcp-contracts"
+  },
   "scripts": {
     "build": "tsc",
     "lint": "tsc --noEmit"

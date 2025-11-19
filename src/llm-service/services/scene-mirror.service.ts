@@ -2,7 +2,7 @@ import {
   ExcalidrawElement,
   ViewportWithTimestamp,
   Viewport,
-} from '@embraceboard/mcp-contracts';
+} from '@sady4850/mcp-contracts';
 
 /**
  * Custom error types for scene mirror service

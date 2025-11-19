@@ -3,7 +3,7 @@ import {
   Viewport,
   FilterParams,
   ListElementsResponse,
-} from '@embraceboard/mcp-contracts';
+} from '@sady4850/mcp-contracts';
 
 /**
  * Element Filter Service
@@ -33,16 +33,22 @@ export class ElementFilterService {
 
       // 2. Filter by type (ANY-of / OR)
       if (filter.type && filter.type.length > 0) {
-        const typeSet = new Set(filter.type.map((t) => t.toLowerCase()));
+        const typeSet = new Set(filter.type.map((t: string) => t.toLowerCase()));
         filtered = filtered.filter((el) => typeSet.has(el.type.toLowerCase()));
       }
 
       // 3. Filter by tags (ANY-of / OR, case-insensitive)
       if (filter.tags && filter.tags.length > 0) {
-        const normalizedFilterTags = filter.tags.map((tag) => tag.trim().toLowerCase());
+        const normalizedFilterTags = filter.tags.map((tag: string) =>
+          tag.trim().toLowerCase()
+        );
         filtered = filtered.filter((el) => {
-          const elementTags = (el.meta?.tags || []).map((tag) => tag.trim().toLowerCase());
-          return normalizedFilterTags.some((filterTag) => elementTags.includes(filterTag));
+          const elementTags = (el.meta?.tags || []).map((tag: string) =>
+            tag.trim().toLowerCase()
+          );
+          return normalizedFilterTags.some((filterTag: string) =>
+            elementTags.includes(filterTag)
+          );
         });
       }
 
