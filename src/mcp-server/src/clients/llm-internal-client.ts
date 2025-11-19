@@ -2,7 +2,7 @@ import {
   ListElementsParams,
   ListElementsResponse,
   ListElementsErrorCode,
-} from '@embraceboard/mcp-contracts';
+} from '@sady4850/mcp-contracts';
 import { logger } from '../logger';
 
 /**

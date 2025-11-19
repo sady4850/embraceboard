@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@clerk/express": "^1.0.0",
-    "@embraceboard/mcp-contracts": "file:../../packages/mcp-contracts",
+    "@sady4850/mcp-contracts": "^1.0.2",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",

@@ -1,5 +1,5 @@
 /**
- * @embraceboard/mcp-contracts
+ * @sady4850/mcp-contracts
  *
  * Shared contracts for MCP tools - single source of truth
  * Imported by both mcp-server and llm-service
@@ -12,4 +12,4 @@ export * from './list-elements';
 export * from './excalidraw-types';
 
 // Version info
-export const CONTRACTS_VERSION = '1.0.0';
+export const CONTRACTS_VERSION = '1.0.2';

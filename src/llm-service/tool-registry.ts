@@ -1,4 +1,4 @@
-import { TOOL_DESCRIPTION, TOOL_NAME, TOOL_JSON_SCHEMA } from '@embraceboard/mcp-contracts';
+import { TOOL_DESCRIPTION, TOOL_NAME, TOOL_JSON_SCHEMA } from '@sady4850/mcp-contracts';
 
 export type RegisteredToolName = typeof TOOL_NAME;
 
