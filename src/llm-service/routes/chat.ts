@@ -1,61 +1,426 @@
 import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { planMessage } from '../services/planning.service';
-import { responsesExecute, openai } from '../services/openai.service';
+import { planMessage, PlannerServiceError } from '../services/planning.service';
 import { sessionManager } from '../services/session-manager';
 import { requireStreamToken } from '../middleware/stream-auth';
 import { acquireStreamSlot } from '../middleware/concurrency';
 import { validateRequest, PlanRequestSchema, ExecuteRequestSchema } from '../types/schemas';
+import { responsesRunner } from '../services/responses-runner';
+import { sendSSE } from '../types/sse';
+import { planStore } from '../services/plan-store';
+import { getToolMetadata, type RegisteredToolName } from '../tool-registry';
+import { DEFAULT_REASONING_MODE, normalizeReasoningMode } from '../types/planner';
+import type { PlannerResponse, ReasoningMode } from '../types/planner';
 
-const router = Router();
+const chatRouter = Router();
+const chatStreamRouter = Router();
+const DEFAULT_STREAM_INSTRUCTIONS =
+  [
+    'You are the EmbraceBoard canvas assistant. Respond concisely and reference the live canvas when possible.',
+    'Always use available tools to inspect the current canvas before answering questions about counts, elements, or the live board state; do not rely on prior messages for canvas facts.',
+  ].join(' ');
 
 // POST /v1/chat/plan
-router.post('/plan', validateRequest(PlanRequestSchema), async (req: Request, res: Response) => {
+chatRouter.post('/plan', validateRequest(PlanRequestSchema), async (req: Request, res: Response) => {
   const userId = (req as any).userId as string;
-  const { message = '', sessionId = 'default' } = req.body || {};
-  if (!message) return res.status(400).json({ success: false, code: 'BAD_REQUEST', error: 'message required', requestId: (req as any).id });
-  const plan = await planMessage(message);
-  sessionManager.addMessage(userId, sessionId, { id: Date.now().toString(), role: 'user', content: message, timestamp: new Date().toISOString() });
-  return res.json({ success: true, plan, requestId: (req as any).id });
+  const requestId = (req as any).id;
+  const startTime = Date.now();
+  const { message = '', sessionId = 'default', plannerModel, history } = req.body || {};
+  if (!message)
+    return res.status(400).json({ success: false, code: 'BAD_REQUEST', error: 'message required', requestId });
+
+  // Configuration flags
+  const maxHistory = parseInt(process.env.PLANNER_MAX_HISTORY_MESSAGES || '20', 10);
+  const useHistory = process.env.PLANNER_USE_HISTORY !== 'false';
+  const usePlanner = process.env.PLANNER_ENABLED !== 'false';
+
+  // Check if planner is disabled
+  if (!usePlanner) {
+    return res.json({ success: true, planId: null, plan: null, requestId, disabled: true });
+  }
+
+  try {
+    // Use provided history or fetch from session manager, with truncation
+    const conversationHistory = useHistory
+      ? (history || sessionManager.getMessages(userId, sessionId).slice(-maxHistory).map((m) => ({
+          role: m.role,
+          content: m.content,
+          ...(m.name ? { name: m.name } : {}),
+        })))
+      : [];
+
+    // Log history length for observability
+    logMetric({ metric: 'planner.history_length', value: conversationHistory.length, requestId });
+    logMetric({
+      metric: 'planner.history_preview',
+      requestId,
+      count: conversationHistory.length,
+      items: conversationHistory.map((m: { role: string; content: string; name?: string | undefined }) => ({
+        role: m.role,
+        name: m.name,
+        contentPreview: m.content.slice(0, 200),
+        contentLength: m.content.length,
+      })),
+    });
+
+    // Write the user turn once here (before planning so failures still record the turn)
+    const userMessageTimestamp = new Date().toISOString();
+    sessionManager.addMessage(userId, sessionId, {
+      id: `${userMessageTimestamp}:u`, // Align with existing timestamp:id pattern
+      role: 'user',
+      content: message,
+      timestamp: userMessageTimestamp,
+    });
+
+    const { planId, plan, modelUsed, droppedTools } = await planMessage(message, {
+      plannerModel,
+      history: conversationHistory
+    });
+    const latency = Date.now() - startTime;
+
+    logPlannerModel(modelUsed, requestId);
+    logPlannerLatency(latency, requestId);
+    logPlannerTools(plan.tools, requestId);
+    logPlannerToolsDropped(droppedTools, requestId);
+
+    return res.json({ success: true, planId, plan, requestId });
+  } catch (error) {
+    if (error instanceof PlannerServiceError) {
+      logPlannerError(error, requestId);
+      return res.status(500).json({
+        success: false,
+        code: 'PLANNER_API_ERROR',
+        error: 'Planner failed',
+        requestId,
+        details: error.details || { message: error.message },
+      });
+    }
+    throw error;
+  }
 });
 
-// POST /v1/chat/execute (non-streaming)
-router.post('/execute', validateRequest(ExecuteRequestSchema), async (req: Request, res: Response) => {
-  const userId = (req as any).userId as string;
-  const { message = '', sessionId = 'default' } = req.body || {};
-  if (!message) return res.status(400).json({ success: false, code: 'BAD_REQUEST', error: 'message required', requestId: (req as any).id });
+function logMetric(entry: Record<string, unknown>) {
+  console.log(
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      ...entry,
+    }),
+  );
+}
 
-  const input = [
-    { role: 'system', content: 'Answer concisely.' },
-    { role: 'user', content: message }
-  ];
-  const { text } = await responsesExecute(input);
-  const ts = new Date().toISOString();
-  sessionManager.addMessage(userId, sessionId, { id: ts + ':u', role: 'user', content: message, timestamp: ts });
-  sessionManager.addMessage(userId, sessionId, { id: ts + ':a', role: 'assistant', content: text, timestamp: ts });
-  return res.json({ success: true, response: text, requestId: (req as any).id });
-});
+function logPlannerModel(model: string, requestId: string) {
+  logMetric({ metric: 'planner.model_used', model, requestId });
+}
+
+function logPlannerLatency(latencyMs: number, requestId: string) {
+  logMetric({ metric: 'planner.latency_ms', value: latencyMs, requestId });
+}
+
+function logPlannerTools(tools: string[] | undefined, requestId: string) {
+  (tools || []).forEach((tool) => {
+    logMetric({ metric: 'planner.tool_selected', tool, requestId });
+  });
+}
+
+function logPlannerToolsDropped(tools: string[] | undefined, requestId: string) {
+  (tools || []).forEach((tool) => {
+    logMetric({ metric: 'planner.tool_dropped', tool, reason: 'invalid', requestId });
+  });
+}
+
+function logPlannerError(error: PlannerServiceError, requestId: string) {
+  logMetric({
+    metric: 'planner.error',
+    requestId,
+    message: error.message,
+  });
+}
+
+function logExecutorModel(model: string, requestId: string) {
+  logMetric({ metric: 'executor.model_used', model, requestId });
+}
+
+function logExecutorLatency(latencyMs: number, requestId: string) {
+  logMetric({ metric: 'executor.latency_ms', value: latencyMs, requestId });
+}
+
+function logExecutorToolCalled(toolName: string, requestId: string) {
+  logMetric({ metric: 'executor.tool_called', tool: toolName, requestId });
+}
+
+function logExecutorToolFailed(toolName: string, message: string, requestId: string) {
+  logMetric({ metric: 'executor.tool_failed', tool: toolName, message, requestId });
+}
+
+function logExecutorToolDropped(toolName: string, reason: string, requestId: string) {
+  logMetric({ metric: 'executor.tool_dropped', tool: toolName, reason, requestId });
+}
+
+function logExecutorReasoningMode(details: { requestId: string; mode: ReasoningMode; source: 'env' | 'plan' | 'default' }) {
+  logMetric({
+    metric: 'executor.reasoning_mode',
+    requestId: details.requestId,
+    mode: details.mode,
+    source: details.source,
+  });
+}
+
+function logExecutorStreamInit(details: {
+  requestId: string;
+  streamId: string;
+  hasPlanId: boolean;
+  hasInlinePlan: boolean;
+  hasRoomContext: boolean;
+  hasCanvasContext: boolean;
+}) {
+  logMetric({
+    metric: 'executor.stream_init',
+    requestId: details.requestId,
+    streamId: details.streamId,
+    hasPlanId: details.hasPlanId,
+    hasInlinePlan: details.hasInlinePlan,
+    hasRoomContext: details.hasRoomContext,
+    hasCanvasContext: details.hasCanvasContext,
+  });
+}
+
+function logExecutorStreamStart(details: {
+  requestId: string;
+  streamId: string;
+  planToolCount: number;
+  hasRoomContext: boolean;
+}) {
+  logMetric({
+    metric: 'executor.stream_start',
+    requestId: details.requestId,
+    streamId: details.streamId,
+    planToolCount: details.planToolCount,
+    hasRoomContext: details.hasRoomContext,
+  });
+}
+
+function logExecutorError(code: string, message: string, requestId: string) {
+  logMetric({ metric: 'executor.error', code, message, requestId });
+}
+
+function resolveReasoningMode(planReasoningMode?: ReasoningMode | null): { mode: ReasoningMode; source: 'env' | 'plan' | 'default' } {
+  const envOverride = normalizeReasoningMode(process.env.EXECUTOR_DEFAULT_REASONING_MODE);
+  if (envOverride) {
+    return { mode: envOverride, source: 'env' };
+  }
+  if (planReasoningMode && planReasoningMode !== null) {
+    return { mode: planReasoningMode, source: 'plan' };
+  }
+  return { mode: DEFAULT_REASONING_MODE, source: 'default' };
+}
 
 // POST /v1/chat/exec/stream/init
-router.post('/exec/stream/init', async (req: Request, res: Response) => {
+chatRouter.post('/exec/stream/init', async (req: Request, res: Response) => {
   const userId = (req as any).userId as string;
-  const { message = '', plan, canvasContext, snapshots, sessionId = 'default' } = req.body || {};
-  if (!message) return res.status(400).json({ success: false, code: 'BAD_REQUEST', error: 'message required', requestId: (req as any).id });
+  const requestId = (req as any).id;
+  const parsed = ExecuteRequestSchema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      error: 'Request validation failed',
+      requestId,
+      details: parsed.error.errors.map((issue) => ({
+        path: issue.path.join('.'),
+        message: issue.message,
+      })),
+    });
+  }
+
+  const {
+    message,
+    planId,
+    plan,
+    canvasContext,
+    snapshots,
+    sessionId,
+    executorModel,
+    roomId,
+    viewerUserId,
+  } = parsed.data;
+
+  let resolvedPlanId = planId;
+  let resolvedPlan = plan;
+
+  if (planId) {
+    const storedPlan = planStore.get(planId);
+    if (!storedPlan) {
+      return res.status(404).json({
+        success: false,
+        code: 'PLAN_NOT_FOUND',
+        error: 'Plan not found or expired',
+        requestId,
+      });
+    }
+    resolvedPlan = storedPlan;
+  }
+
+  if (!resolvedPlan) {
+    return res.status(400).json({
+      success: false,
+      code: 'BAD_REQUEST',
+      error: 'Plan payload is required when planId is not provided',
+      requestId,
+    });
+  }
+
   const streamId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  sessionManager.createStreamContext({ streamId, userId, plan, message, canvasContext, snapshots, createdAt: new Date().toISOString() });
+  sessionManager.createStreamContext({
+    streamId,
+    userId,
+    planId: resolvedPlanId,
+    plan: resolvedPlan,
+    message,
+    sessionId,
+    executorModel,
+    canvasContext,
+    snapshots,
+    roomId,
+    viewerUserId,
+    createdAt: new Date().toISOString(),
+  });
+  logExecutorStreamInit({
+    requestId,
+    streamId,
+    hasPlanId: Boolean(resolvedPlanId),
+    hasInlinePlan: Boolean(plan && !resolvedPlanId),
+    hasRoomContext: Boolean(roomId),
+    hasCanvasContext: Boolean(canvasContext),
+  });
   const secret = process.env.STREAM_TOKEN_SECRET;
-  if (!secret) return res.status(500).json({ success: false, code: 'INTERNAL_ERROR', error: 'STREAM_TOKEN_SECRET not set', requestId: (req as any).id });
+  if (!secret)
+    return res
+      .status(500)
+      .json({ success: false, code: 'INTERNAL_ERROR', error: 'STREAM_TOKEN_SECRET not set', requestId });
   const accessToken = jwt.sign({ streamId, userId, type: 'stream_access', aud: 'llm-sse', iat: Math.floor(Date.now() / 1000) }, secret, { expiresIn: '2m' });
-  return res.json({ success: true, streamId, accessToken, requestId: (req as any).id });
+  return res.json({ success: true, streamId, accessToken, requestId });
 });
 
 // GET /v1/chat/exec/stream/:streamId (SSE)
-router.get('/exec/stream/:streamId', requireStreamToken, acquireStreamSlot, async (req: Request, res: Response) => {
+chatStreamRouter.get('/:streamId', requireStreamToken, acquireStreamSlot, async (req: Request, res: Response) => {
   const { streamId } = req.params;
   const userId = (req as any).userId as string;
+  const requestId = (req as any).id;
   const context = sessionManager.getStreamContext(streamId);
-  if (!context) return res.status(404).json({ success: false, code: 'STREAM_NOT_FOUND', error: 'Stream not found or expired', requestId: (req as any).id });
-  if (context.userId !== userId) return res.status(403).json({ success: false, code: 'FORBIDDEN', error: 'Not authorized to access this stream', requestId: (req as any).id });
+  if (!context)
+    return res
+      .status(404)
+      .json({ success: false, code: 'STREAM_NOT_FOUND', error: 'Stream not found or expired', requestId });
+  if (context.userId !== userId)
+    return res
+      .status(403)
+      .json({ success: false, code: 'FORBIDDEN', error: 'Not authorized to access this stream', requestId });
+  const sessionId = context.sessionId || 'default';
+
+  // Check if user message already exists in session history (from /plan route)
+  const existingMessages = sessionManager.getMessages(userId, sessionId);
+  const messageAlreadyAdded = existingMessages.some(
+    (m) => m.role === 'user' && m.content === context.message
+  );
+
+  // Only add if not already in history (handles direct stream init calls without /plan)
+  if (!messageAlreadyAdded) {
+    const userMessageTimestamp = new Date().toISOString();
+    sessionManager.addMessage(userId, sessionId, {
+      id: `${userMessageTimestamp}:u`,
+      role: 'user',
+      content: context.message,
+      timestamp: userMessageTimestamp,
+    });
+  }
+
+  let plan: PlannerResponse | undefined = context.plan;
+  if (!plan && context.planId) {
+    plan = planStore.get(context.planId);
+    if (!plan) {
+      return res.status(404).json({
+        success: false,
+        code: 'PLAN_NOT_FOUND',
+        error: 'Plan not found or expired',
+        requestId,
+      });
+    }
+    context.plan = plan;
+  }
+
+  if (!plan) {
+    return res.status(500).json({
+      success: false,
+      code: 'PLAN_NOT_FOUND',
+      error: 'No plan available for this stream',
+      requestId,
+    });
+  }
+
+  const { mode: reasoningMode, source: reasoningSource } = resolveReasoningMode(plan.reasoningMode);
+  logExecutorReasoningMode({ requestId, mode: reasoningMode, source: reasoningSource });
+
+  logExecutorStreamStart({
+    requestId,
+    streamId,
+    planToolCount: plan.tools?.length ?? 0,
+    hasRoomContext: Boolean(context.roomId),
+  });
+
+  const uniqueToolNames = Array.from(new Set(plan.tools ?? []));
+  const filteredToolNames: RegisteredToolName[] = [];
+  for (const toolName of uniqueToolNames) {
+    const metadata = getToolMetadata(toolName as RegisteredToolName);
+    if (!metadata) {
+      logExecutorToolDropped(toolName, 'unknown_tool', requestId);
+      sendSSE(res, { event: 'warning', data: { message: `Planner requested unknown tool "${toolName}"` } });
+      continue;
+    }
+    if (metadata.requiresRoomContext && !context.roomId) {
+      logExecutorToolDropped(toolName, 'missing_room_context', requestId);
+      sendSSE(res, {
+        event: 'warning',
+        data: { message: `Tool "${toolName}" requires room context but none is available; dropping tool.` },
+      });
+      continue;
+    }
+    filteredToolNames.push(metadata.name);
+  }
+
+  let toolDefinitions: Array<Record<string, unknown>> | undefined = undefined;
+
+  if (filteredToolNames.length > 0) {
+    const mcpUrl = process.env.MCP_SERVER_URL;
+    if (!mcpUrl) {
+      logExecutorError('MCP_REQUIRED', 'MCP_SERVER_URL not configured', requestId);
+      return res.status(500).json({
+        success: false,
+        code: 'MCP_SERVER_NOT_CONFIGURED',
+        error: 'MCP server URL is required but not configured',
+        requestId,
+      });
+    }
+
+    const mcpLabel = process.env.MCP_SERVER_LABEL || 'embraceboard';
+    const mcpToken = process.env.MCP_SERVER_TOKEN;
+
+    toolDefinitions = [
+      {
+        type: 'mcp',
+        server_label: mcpLabel,
+        server_url: mcpUrl,
+        allowed_tools: filteredToolNames,
+        require_approval: 'never',
+        headers: {
+          ...(mcpToken ? { Authorization: `Bearer ${mcpToken}` } : {}),
+          ...(context.roomId ? { 'X-Room-Id': context.roomId } : {}),
+        },
+      },
+    ];
+  }
+  const executorModelName = context.executorModel || process.env.OPENAI_RESPONSES_MODEL_EXEC || 'gpt-4o';
+  const executorStart = Date.now();
+  logExecutorModel(executorModelName, requestId);
 
   // SSE headers
   res.setHeader('Content-Type', 'text/event-stream');
@@ -63,50 +428,121 @@ router.get('/exec/stream/:streamId', requireStreamToken, acquireStreamSlot, asyn
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
-  res.write('event: connected\n');
-  res.write('data: {}\n\n');
+  sendSSE(res, { event: 'executionStart' });
 
   const heartbeat = setInterval(() => { res.write(': ping\n\n'); }, 15000);
   const cleanup = () => { clearInterval(heartbeat); sessionManager.deleteStreamContext(streamId); if (!res.writableEnded) res.end(); };
   req.on('close', cleanup);
 
-  try {
-    const controller = new AbortController();
-    req.on('close', () => controller.abort());
-    const messages = [
-      ...(context.plan?.system ? [{ role: 'system', content: context.plan.system }] : []),
-      ...(context.plan?.messages || []).map((m: any) => ({ role: m.role, content: m.content })),
-      { role: 'user', content: context.message }
-    ];
-    const stream = await openai.chat.completions.create({
-      model: process.env.OPENAI_RESPONSES_MODEL_EXEC || 'gpt-4o',
-      messages: messages as any,
-      max_tokens: parseInt(process.env.OPENAI_MAX_OUTPUT_TOKENS || '4096', 10),
-      stream: true
-    }, {
-      signal: controller.signal
+  const controller = new AbortController();
+  req.on('close', () => controller.abort());
+
+  const historyMessages: Array<{ role: 'user' | 'assistant' | 'system' | 'tool'; content: string; name?: string }> =
+    sessionManager.getMessages(userId, sessionId).map((m) => ({
+      role: m.role,
+      content: m.content,
+      ...(m.name ? { name: m.name } : {}),
+    }));
+
+  // Filter to only roles supported by OpenAI Responses API (user, assistant, system)
+  const responseInput: Array<{ role: 'user' | 'assistant' | 'system'; content: string }> = historyMessages
+    .filter((m): m is { role: 'user' | 'assistant' | 'system'; content: string } =>
+      m.role === 'user' || m.role === 'assistant' || m.role === 'system'
+    );
+  const instructions = DEFAULT_STREAM_INSTRUCTIONS;
+
+  let assistantBuffer = '';
+  const assistantTimestamp = new Date().toISOString();
+
+  const finalizeAssistantMessage = () => {
+    if (!assistantBuffer) return;
+    sessionManager.addMessage(userId, sessionId, {
+      id: `${assistantTimestamp}:a`,
+      role: 'assistant',
+      content: assistantBuffer,
+      timestamp: assistantTimestamp,
     });
-    for await (const chunk of stream) {
-      const delta = chunk.choices[0]?.delta?.content;
-      if (delta) {
-        res.write('event: token\n');
-        res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
-      }
-      if (chunk.choices[0]?.finish_reason) {
-        res.write('event: done\n');
-        res.write('data: {}\n\n');
-      }
+  };
+
+  const handleError = (errorMessage: string, code = 'EXECUTOR_API_ERROR') => {
+    if (!res.writableEnded) {
+      sendSSE(res, { event: 'error', data: { code, message: errorMessage } });
     }
+    logExecutorError(code, errorMessage, requestId);
     cleanup();
-  } catch (error: any) {
-    res.write('event: error\n');
-    res.write(`data: ${JSON.stringify({ error: 'Stream error' })}\n\n`);
-    cleanup();
-  }
+  };
+
+  responsesRunner
+    .stream({
+      model: executorModelName,
+      instructions,
+      input: responseInput,
+      tools: toolDefinitions,
+      reasoningMode,
+      roomId: context.roomId,
+      viewerUserId: context.viewerUserId,
+      signal: controller.signal,
+      onToken: (chunk) => {
+        assistantBuffer += chunk;
+        sendSSE(res, { event: 'token', data: { content: chunk } });
+      },
+      onDone: ({ usage, responseId } = {}) => {
+        finalizeAssistantMessage();
+        if (usage) {
+          sendSSE(res, { event: 'usage', data: { usage, responseId } });
+        }
+        sendSSE(res, { event: 'done' });
+        logExecutorLatency(Date.now() - executorStart, requestId);
+        cleanup();
+      },
+      onError: (err) => {
+        handleError(err.message || 'Stream error');
+      },
+      onToolCallStart: ({ toolName, args }) => {
+        sendSSE(res, { event: 'toolCallStart', data: { toolName, args } });
+        logExecutorToolCalled(toolName, requestId);
+      },
+      onToolCallResult: ({ toolName, result }) => {
+        sendSSE(res, { event: 'toolCallResult', data: { toolName, result } });
+        if (result && typeof result === 'object') {
+          const payload = result as Record<string, unknown>;
+          const legacyFailure = Object.prototype.hasOwnProperty.call(payload, 'success')
+            ? (payload as any).success === false
+            : false;
+          const mcpFailure = Object.prototype.hasOwnProperty.call(payload, 'isError')
+            ? (payload as any).isError === true
+            : false;
+          const isFailure = legacyFailure || mcpFailure;
+          if (isFailure) {
+            const explicitError = payload.error ?? payload.message;
+            const mcpContent = Array.isArray(payload.content)
+              ? payload.content
+                  .map((entry: any) => {
+                    if (entry?.type === 'text') {
+                      return entry.text;
+                    }
+                    return '';
+                  })
+                  .filter(Boolean)
+                  .join('\n')
+              : undefined;
+            const message =
+              explicitError ||
+              mcpContent ||
+              `Tool "${toolName}" execution failed`;
+            logExecutorToolFailed(toolName, String(message), requestId);
+            handleError(String(message), 'TOOL_EXECUTION_FAILED');
+          }
+        }
+      },
+    })
+    .catch((err) => {
+      handleError(err?.message || 'Stream error');
+    });
 });
 
 // DELETE /v1/chat/exec/stream/:streamId
-router.delete('/exec/stream/:streamId', async (req: Request, res: Response) => {
+chatRouter.delete('/exec/stream/:streamId', async (req: Request, res: Response) => {
   const { streamId } = req.params;
   const userId = (req as any).userId as string;
   const context = sessionManager.getStreamContext(streamId);
@@ -117,11 +553,12 @@ router.delete('/exec/stream/:streamId', async (req: Request, res: Response) => {
 });
 
 // DELETE /v1/chat/history/:sessionId
-router.delete('/history/:sessionId', (req: Request, res: Response) => {
+chatRouter.delete('/history/:sessionId', (req: Request, res: Response) => {
   const userId = (req as any).userId as string;
   const { sessionId } = req.params;
   sessionManager.clearSession(userId, sessionId);
   return res.json({ success: true, message: 'History cleared', requestId: (req as any).id });
 });
 
-export default router;
+export { chatRouter, chatStreamRouter };
+export default chatRouter;

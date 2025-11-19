@@ -12,7 +12,7 @@ if [ ! -f "$PID_FILE" ]; then
 fi
 
 PID=$(cat "$PID_FILE")
-if ! ps -p "$PID" >/dev/null 2>&1; then
+if ! kill -0 "$PID" >/dev/null 2>&1; then
   echo "⚠️  LLM service not running (stale PID file)"
   rm -f "$PID_FILE"
   exit 0
@@ -21,7 +21,7 @@ fi
 echo "🛑 Stopping llm-service (PID: $PID)..."
 kill "$PID"
 for i in {1..10}; do
-  if ! ps -p "$PID" >/dev/null 2>&1; then
+  if ! kill -0 "$PID" >/dev/null 2>&1; then
     echo "✅ Stopped"
     rm -f "$PID_FILE"
     exit 0
@@ -33,4 +33,3 @@ echo "⚠️  Force killing..."
 kill -9 "$PID" || true
 rm -f "$PID_FILE"
 echo "✅ Stopped"
-

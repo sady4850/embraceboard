@@ -7,19 +7,24 @@
     "dev": "nodemon --exec ts-node server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:planner": "ts-node ./tests/planning.service.test.ts",
+    "test:runner": "ts-node ./tests/responses-runner.test.ts"
   },
   "engines": {
     "node": ">=18.0.0"
   },
   "dependencies": {
     "@clerk/express": "^1.0.0",
+    "@embraceboard/mcp-contracts": "file:../../packages/mcp-contracts",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
-    "openai": ">=4.30.0",
-    "zod": "^3.23.0"
+    "openai": "^6.9.0",
+    "socket.io-client": "^4.8.1",
+    "zod": "^3.23.0",
+    "zod-to-json-schema": "^3.24.6"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -31,4 +36,3 @@
     "typescript": "^5.4.5"
   }
 }
-

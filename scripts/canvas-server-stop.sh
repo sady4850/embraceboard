@@ -12,7 +12,7 @@ fi
 
 PID=$(cat "$PID_FILE")
 
-if ! ps -p "$PID" > /dev/null 2>&1; then
+if ! kill -0 "$PID" > /dev/null 2>&1; then
   echo "⚠️  Process $PID is not running. Removing stale PID file."
   rm "$PID_FILE"
   exit 0
@@ -23,7 +23,7 @@ kill -TERM "$PID"
 
 # Wait for graceful shutdown (max 10 seconds)
 for i in {1..10}; do
-  if ! ps -p "$PID" > /dev/null 2>&1; then
+  if ! kill -0 "$PID" > /dev/null 2>&1; then
     echo "✅ Canvas Server stopped successfully"
     rm "$PID_FILE"
     exit 0
