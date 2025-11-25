@@ -79,3 +79,5 @@ export interface ViewportWithTimestamp extends Viewport {
   timestamp: number;
   userId: string;
 }
+
+

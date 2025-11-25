@@ -94,7 +94,13 @@ export async function planMessage(message: string, options?: PlanMessageOptions)
     };
 
     const { planId } = planStore.create(normalizedPlan);
-    return { planId, plan: normalizedPlan, modelUsed: model, rawTools, droppedTools };
+    return {
+      planId,
+      plan: normalizedPlan,
+      modelUsed: model,
+      rawTools,
+      droppedTools,
+    };
   } catch (error: any) {
     if (error instanceof PlannerServiceError) throw error;
     throw new PlannerServiceError(error?.message || 'Planner API error', {

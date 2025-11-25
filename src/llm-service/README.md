@@ -20,6 +20,7 @@ Copy `.env.example` to `.env` and fill required keys.
 - `OPENAI_RESPONSES_MODEL_PLAN` - Model for planning (default: gpt-4o-mini)
 - `OPENAI_MAX_OUTPUT_TOKENS` - Maximum output tokens (default: 4096)
 - `EXECUTOR_DEFAULT_REASONING_MODE` - Override executor reasoning effort (`none`/`low`/`medium`/`high`, default: `none`)
+- `OPENAI_PROMPT_CACHE_RETENTION` (optional) - Prompt cache retention for Responses API (`short` | `long` | `24h`)
 
 **Planning Configuration:**
 - `PLANNER_ENABLED` (default: `true`) - Enable/disable planning step
@@ -35,6 +36,13 @@ Copy `.env.example` to `.env` and fill required keys.
 - `NODE_ENV` (default: `development`) - Environment
 - `FRONTEND_URL` - CORS origin URL
 
+**Snapshots / Scene Mirror:**
+- `SNAPSHOT_TTL_SECONDS` (default: `300`) - How long cached snapshots stay fresh
+- `SNAPSHOT_MAX_PER_ROOM_BYTES` (default: `10485760`) - Per-room memory cap for all snapshots
+- `SNAPSHOT_MAX_SIZE_BYTES` (default: `153600`) - Max allowed single snapshot payload (150KB)
+- `SNAPSHOT_DUMP_ENABLED` (default: `false`) - If `true`, dump snapshots to `./logs/snapshots` at repo root (dev only; includes base64 payloads)
+- `SNAPSHOT_DUMP_DIR` (optional) - Override dump directory (default: repo-root `logs/snapshots`)
+
 ## Routes
 
 - Public: `GET /health`, `GET /ready`
@@ -45,13 +53,3 @@ Copy `.env.example` to `.env` and fill required keys.
 
 - This service uses in‑memory storage and is not horizontally scalable.
 - SSE endpoint uses a short‑lived query token (`aud=llm-sse`).
-
-## Private packages
-
-`@sady4850/mcp-contracts` is installed from GitHub Packages. Before running `yarn install`, configure npm auth by exporting a token with `read:packages` access:
-
-```bash
-export GITHUB_PACKAGES_TOKEN=ghp_xxx
-```
-
-The local `.npmrc` (and the copy checked into this directory) routes the `@sady4850` scope to `https://npm.pkg.github.com`, so as long as the token is exported the install will work locally and in Railway.

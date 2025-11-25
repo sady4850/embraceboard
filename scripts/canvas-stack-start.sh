@@ -89,9 +89,6 @@ export VITE_SESSION_ENDPOINT="${VITE_SESSION_ENDPOINT:-/api/session}"
 # Set Clerk publishable key explicitly for dev AuthShell
 export VITE_CLERK_PUBLISHABLE_KEY="pk_test_ZXF1YWwtc3RpbmdyYXktOTAuY2xlcmsuYWNjb3VudHMuZGV2JA"
 
-# Defaults for MCP server to reach llm-service internal API
-export LLM_INTERNAL_BASE_URL="${LLM_INTERNAL_BASE_URL:-http://localhost:${LLM_SERVICE_PORT}}"
-export LLM_INTERNAL_TOKEN="${LLM_INTERNAL_TOKEN:-${INTERNAL_API_TOKEN:-}}"
 
 if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
   echo "⚠️  VITE_CLERK_PUBLISHABLE_KEY not set — AuthShell will be disabled."
@@ -114,18 +111,6 @@ PORT="$CANVAS_SERVER_PORT" "$SCRIPT_DIR/canvas-server-start.sh"
 # Start LLM service
 echo "Starting llm-service..."
 PORT="$LLM_SERVICE_PORT" "$SCRIPT_DIR/llm-service-start.sh"
-
-# Start MCP server (optional; requires MCP_HTTP_PORT; ROOM_ID optional)
-if [[ -n "${MCP_HTTP_PORT:-}" ]]; then
-  if [[ -n "${ROOM_ID:-}" ]]; then
-    echo "Starting mcp-server (room $ROOM_ID, port $MCP_HTTP_PORT)..."
-  else
-    echo "Starting mcp-server (room via X-Room-Id, port $MCP_HTTP_PORT)..."
-  fi
-  "$SCRIPT_DIR/mcp-server-start.sh"
-else
-  echo "Skipping mcp-server (set MCP_HTTP_PORT to enable; ROOM_ID optional)"
-fi
 
 # Start App API (subscription management)
 echo "Starting app-api..."

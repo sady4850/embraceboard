@@ -3,7 +3,7 @@ import {
   Viewport,
   FilterParams,
   ListElementsResponse,
-} from '@sady4850/mcp-contracts';
+} from '../contracts';
 
 /**
  * Element Filter Service

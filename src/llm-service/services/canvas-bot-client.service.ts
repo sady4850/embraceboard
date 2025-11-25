@@ -2,7 +2,7 @@ import { io, Socket } from 'socket.io-client';
 import { botRegistry, BotRecord } from './bot-registry';
 import { sceneMirrorService } from './scene-mirror.service';
 import { decryptAndParse } from '../utils/crypto';
-import { ExcalidrawElement } from '@sady4850/mcp-contracts';
+import { ExcalidrawElement } from '../contracts';
 
 /**
  * Bot connection state

@@ -5,7 +5,7 @@ import {
   Viewport,
   ViewportWithTimestamp,
   UsedViewport,
-} from '@sady4850/mcp-contracts';
+} from '../../contracts';
 import { internalAuth } from '../../middleware/internal-auth';
 import { sceneMirrorService, RoomNotReadyError } from '../../services/scene-mirror.service';
 import { elementFilterService } from '../../services/element-filter.service';
@@ -16,7 +16,7 @@ const router = Router();
  * POST /internal/bot/:roomId/list-elements
  *
  * Internal API endpoint for listing canvas elements
- * Called by mcp-server (external MCP clients only - OpenAI bot has its own path)
+ * Used by OpenAI bot function calls (OpenAI bot has its own path)
  *
  * Authentication: X-Internal-Token header
  * Body: ListElementsParams (filter only; viewport auto-resolved when available)
