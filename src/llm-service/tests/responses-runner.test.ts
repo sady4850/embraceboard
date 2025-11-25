@@ -51,30 +51,35 @@ async function testTokenStreaming() {
   assert.equal(errorCalled, false, 'onError should not fire');
 }
 
-async function testMcpCallHandling() {
+async function testFunctionCallHandling() {
   const streams: Event[][] = [
     [
       { type: 'response.created', response: { id: 'resp_initial' } },
       {
         type: 'response.output_item.added',
-        item: { type: 'mcp_call', id: 'tool_1', name: 'list_elements' },
+        item: { type: 'function_call', id: 'tool_1', name: 'list_elements' },
+        output_index: 0,
       },
       {
-        type: 'response.mcp_call_arguments.delta',
+        type: 'response.function_call_arguments.delta',
         item_id: 'tool_1',
         delta: '{"scope":"all"',
       },
       {
-        type: 'response.mcp_call_arguments.done',
+        type: 'response.function_call_arguments.done',
         item_id: 'tool_1',
         arguments: '{"scope":"all"}',
       },
       {
         type: 'response.output_item.done',
-        item: { type: 'mcp_call', id: 'tool_1', output: '{"elements":[],"count":0}' },
+        item: { type: 'function_call', id: 'tool_1' },
       },
-      { type: 'response.output_text.delta', delta: 'Done' },
       { type: 'response.completed', response: { id: 'resp_initial' } },
+    ],
+    [
+      { type: 'response.created', response: { id: 'resp_after_tool' } },
+      { type: 'response.output_text.delta', delta: 'Done' },
+      { type: 'response.completed', response: { id: 'resp_after_tool' } },
     ],
   ];
 
@@ -114,15 +119,16 @@ async function testMcpCallHandling() {
     },
   });
 
-  assert.equal(bodies.length, 1, 'should not issue continuation request for MCP tools');
-  assert.deepEqual(toolStarts[0]?.args, { scope: 'all' }, 'should parse MCP call arguments');
-  assert.deepEqual(
-    toolResults[0]?.result,
-    { elements: [], count: 0 },
-    'should forward MCP tool result',
+  assert.equal(bodies.length, 2, 'should issue continuation request after function call');
+  assert.deepEqual(toolStarts[0]?.args, { scope: 'all' }, 'should parse function call arguments');
+  assert.deepEqual(toolResults[0]?.result, { elements: [], count: 0 }, 'should forward function result');
+  const continuationMessage = (bodies[1].input as any[])[1];
+  assert.ok(
+    Array.isArray(continuationMessage.content),
+    'continuation message should include tool content blocks',
   );
   assert.equal(tokens.join(''), 'Done');
-  assert.equal(doneCalled, true, 'onDone fires after stream completes');
+  assert.equal(doneCalled, true, 'onDone fires after second stream completes');
 }
 
 async function testToolRegistration() {
@@ -140,11 +146,13 @@ async function testToolRegistration() {
   });
 
   const mcpTool = {
-    type: 'mcp',
-    server_label: 'test',
-    server_url: 'http://localhost:3003',
-    allowed_tools: ['list_elements'],
-    require_approval: 'never',
+    type: 'function',
+    name: 'list_elements',
+    description: 'list elements',
+    parameters: {
+      type: 'object',
+    },
+    strict: true,
   };
 
   await runner.stream({
@@ -161,8 +169,8 @@ async function testToolRegistration() {
 
   assert.ok(requestBody.tools, 'tools should be forwarded to OpenAI request');
   assert.equal(requestBody.tools.length, 1, 'tool count should match');
-  assert.equal(requestBody.tools[0]?.type, 'mcp');
-  assert.equal(requestBody.tools[0]?.server_label, mcpTool.server_label);
+  assert.equal(requestBody.tools[0]?.type, 'function');
+  assert.equal(requestBody.tools[0]?.name, mcpTool.name);
   assert.equal(requestBody.reasoning?.effort, 'medium', 'explicit reasoning mode should be forwarded');
 }
 
@@ -199,7 +207,7 @@ async function testDefaultReasoningMode() {
 
 async function main() {
   await testTokenStreaming();
-  await testMcpCallHandling();
+  await testFunctionCallHandling();
   await testToolRegistration();
   await testDefaultReasoningMode();
   console.log('✅ responses-runner tests passed');

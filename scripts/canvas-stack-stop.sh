@@ -22,11 +22,6 @@ if [ -f "$SCRIPT_DIR/../logs/llm-service.pid" ]; then
   "$SCRIPT_DIR/llm-service-stop.sh" || true
 fi
 
-# Stop MCP server if running
-if [ -f "$SCRIPT_DIR/../logs/mcp-server.pid" ]; then
-  "$SCRIPT_DIR/mcp-server-stop.sh" || true
-fi
-
 # Stop App API (always try, not just if PID file exists)
 "$SCRIPT_DIR/app-api-stop.sh" || true
 

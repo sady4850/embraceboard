@@ -4,7 +4,7 @@ import { Request, Response, NextFunction } from 'express';
  * Internal API Authentication Middleware
  *
  * Verifies X-Internal-Token header against configured token
- * Used to protect internal API endpoints called by mcp-server
+ * Used to protect internal API endpoints
  */
 export function internalAuth(req: Request, res: Response, next: NextFunction): void {
   const token = req.headers['x-internal-token'];

@@ -1,6 +1,20 @@
-import { TOOL_DESCRIPTION, TOOL_NAME, TOOL_JSON_SCHEMA } from '@sady4850/mcp-contracts';
+import {
+  TOOL_DESCRIPTION,
+  TOOL_NAME,
+  TOOL_JSON_SCHEMA,
+  SNAPSHOT_TOOL_VIEW,
+  SNAPSHOT_TOOL_CANVAS,
+  SNAPSHOT_TOOL_SELECTION,
+  GET_VIEW_SNAPSHOT_JSON_SCHEMA,
+  GET_CANVAS_SNAPSHOT_JSON_SCHEMA,
+  GET_SELECTION_SNAPSHOT_JSON_SCHEMA,
+} from './contracts';
 
-export type RegisteredToolName = typeof TOOL_NAME;
+export type RegisteredToolName =
+  | typeof TOOL_NAME
+  | typeof SNAPSHOT_TOOL_VIEW
+  | typeof SNAPSHOT_TOOL_CANVAS
+  | typeof SNAPSHOT_TOOL_SELECTION;
 
 export interface RegisteredTool {
   name: RegisteredToolName;
@@ -15,6 +29,27 @@ const TOOL_REGISTRY: Record<RegisteredToolName, RegisteredTool> = {
     description: TOOL_DESCRIPTION,
     requiresRoomContext: true,
     schema: TOOL_JSON_SCHEMA as Record<string, unknown>,
+  },
+  [SNAPSHOT_TOOL_VIEW]: {
+    name: SNAPSHOT_TOOL_VIEW,
+    description:
+      'Return the latest viewport JPEG that mirrors what the user currently sees. Use when the request references "this/that" without clear scope or when you need spatial context of the visible region; skip if the hash is unchanged.',
+    requiresRoomContext: true,
+    schema: GET_VIEW_SNAPSHOT_JSON_SCHEMA as Record<string, unknown>,
+  },
+  [SNAPSHOT_TOOL_CANVAS]: {
+    name: SNAPSHOT_TOOL_CANVAS,
+    description:
+      'Return a low- or high-resolution snapshot of the entire canvas. Use for whole-board opinions or when ambiguity suggests the request might apply beyond the current viewport; start with low and use high only when fine detail is unreadable.',
+    requiresRoomContext: true,
+    schema: GET_CANVAS_SNAPSHOT_JSON_SCHEMA as Record<string, unknown>,
+  },
+  [SNAPSHOT_TOOL_SELECTION]: {
+    name: SNAPSHOT_TOOL_SELECTION,
+    description:
+      'Return a transparent snapshot of the currently selected elements. Default to this when the user says "this one" or mentions highlighted/selected items; start with low and escalate to high only if text or details are unreadable.',
+    requiresRoomContext: true,
+    schema: GET_SELECTION_SNAPSHOT_JSON_SCHEMA as Record<string, unknown>,
   },
 };
 

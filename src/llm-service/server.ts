@@ -20,15 +20,6 @@ console.log('[llm-service] Using planner model:', plannerModel);
 // eslint-disable-next-line no-console
 console.log('[llm-service] Using executor model:', executorModel);
 
-// Fail fast if MCP server configuration is missing.
-if (!process.env.MCP_SERVER_URL) {
-  // eslint-disable-next-line no-console
-  console.error(
-    '[llm-service] MCP_SERVER_URL is required (planner tools depend on MCP); set it in .env before starting the service.'
-  );
-  process.exit(1);
-}
-
 // Core middleware
 app.use(requestId);
 app.use(corsMiddleware);

@@ -93,13 +93,32 @@ echo "   CHECKOUT_CANCEL_URL=${CHECKOUT_CANCEL_URL}"
 "$SCRIPT_DIR/canvas-stack-stop.sh"
 sleep 1
 
-# Clean logs
-rm -f \
-  "$SCRIPT_DIR/../logs/canvas-server.log" \
-  "$SCRIPT_DIR/../logs/canvas-chat-dev.log" \
-  "$SCRIPT_DIR/../logs/llm-service.log" \
-  "$SCRIPT_DIR/../logs/mcp-server.log" \
-  "$SCRIPT_DIR/../logs/app-api.log" || true
+# Force-kill any left-over processes on critical ports (MCP/LLM/Canvas)
+kill_port() {
+  local port="$1"
+  if command -v lsof >/dev/null 2>&1; then
+    local pids
+    pids="$(lsof -ti tcp:"$port" || true)"
+    if [[ -n "$pids" ]]; then
+      echo "⚠️  Killing processes on port $port: $pids"
+      kill -9 $pids 2>/dev/null || true
+    fi
+  else
+    echo "⚠️  lsof not available; skip killing port $port"
+  fi
+}
+
+# MCP HTTP (4000), llm-service (3001), canvas-server (3002)
+kill_port 4000
+kill_port 3001
+kill_port 3002
+
+# Clean logs (remove entire directory)
+LOG_DIR="$SCRIPT_DIR/../logs"
+if [[ -d "$LOG_DIR" ]]; then
+  rm -rf "$LOG_DIR"
+fi
+mkdir -p "$LOG_DIR"
 
 "$SCRIPT_DIR/canvas-stack-start.sh" \
   ${PUBLIC_URL:+--public-url "$PUBLIC_URL"}

@@ -67,10 +67,10 @@
     "@jridgewell/resolve-uri" "^3.0.3"
     "@jridgewell/sourcemap-codec" "^1.4.10"
 
-"@sady4850/mcp-contracts@^1.0.2":
-  version "1.0.2"
-  resolved "https://npm.pkg.github.com/download/@sady4850/mcp-contracts/1.0.2/c394ded159776af3fee72c560bcd52e95838225a#c394ded159776af3fee72c560bcd52e95838225a"
-  integrity sha512-2xASRqEcuxotvrYZXdlaid+u++skn/flKzjYaI1J5UX7wGnrJHisgVhPsuuuS3Xhxt62D3wQ0nDmVjzSfuHeQw==
+"@sady4850/mcp-contracts@^1.1.1":
+  version "1.1.1"
+  resolved "https://npm.pkg.github.com/download/@sady4850/mcp-contracts/1.1.1/b2fd985b5a96d3ff7272093194ff0171c8bd326c#b2fd985b5a96d3ff7272093194ff0171c8bd326c"
+  integrity sha512-POcOzl39UyKfuPzbJsrQsMiNbzo1oHDN+uh363t+Lsrj8FBWWKQ8OCx0f/mAXQEGf+s2wlHud/DAHsP2wulkWA==
   dependencies:
     zod "^3.23.0"
 

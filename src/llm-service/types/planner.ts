@@ -19,6 +19,8 @@ export const PlannerResponseSchema = z.object({
   tools: z.array(z.string()),
   confidence: z.enum(['low', 'medium', 'high']).optional().nullable(),
   reasoningMode: ReasoningModeEnum.optional().nullable(),
+  needsSnapshot: z.boolean().optional().nullable(),
+  snapshotResolution: z.enum(['low', 'high']).optional().nullable(),
 });
 
 export type PlannerResponse = z.infer<typeof PlannerResponseSchema>;

@@ -135,10 +135,12 @@ export const TOOL_JSON_SCHEMA = {
           description: 'Filter elements containing this text (case-insensitive)',
         },
       },
-      required: [],
+      required: ['ids', 'type', 'tags', 'textContains'],
       additionalProperties: false,
       description: 'Optional filters object. All properties are optional.',
     },
   },
   additionalProperties: false,
 } as const;
+
+

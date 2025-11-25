@@ -11,6 +11,11 @@ import { planStore } from '../services/plan-store';
 import { getToolMetadata, type RegisteredToolName } from '../tool-registry';
 import { DEFAULT_REASONING_MODE, normalizeReasoningMode } from '../types/planner';
 import type { PlannerResponse, ReasoningMode } from '../types/planner';
+import {
+  sceneMirrorService,
+  SnapshotTooLargeError,
+  RoomLimitExceededError,
+} from '../services/scene-mirror.service';
 
 const chatRouter = Router();
 const chatStreamRouter = Router();
@@ -18,6 +23,7 @@ const DEFAULT_STREAM_INSTRUCTIONS =
   [
     'You are the EmbraceBoard canvas assistant. Respond concisely and reference the live canvas when possible.',
     'Always use available tools to inspect the current canvas before answering questions about counts, elements, or the live board state; do not rely on prior messages for canvas facts.',
+    'Snapshot tools: prefer low resolution first; if details are unreadable, request high once. If hashStatus is "unchanged", mention that you are reusing the previous image and avoid reattaching the payload.',
   ].join(' ');
 
 // POST /v1/chat/plan
@@ -148,10 +154,6 @@ function logExecutorToolCalled(toolName: string, requestId: string) {
   logMetric({ metric: 'executor.tool_called', tool: toolName, requestId });
 }
 
-function logExecutorToolFailed(toolName: string, message: string, requestId: string) {
-  logMetric({ metric: 'executor.tool_failed', tool: toolName, message, requestId });
-}
-
 function logExecutorToolDropped(toolName: string, reason: string, requestId: string) {
   logMetric({ metric: 'executor.tool_dropped', tool: toolName, reason, requestId });
 }
@@ -163,6 +165,34 @@ function logExecutorReasoningMode(details: { requestId: string; mode: ReasoningM
     mode: details.mode,
     source: details.source,
   });
+}
+
+function sanitizeToolResult(result: unknown): unknown {
+  if (!result || typeof result !== 'object') return result;
+  const payload = { ...(result as any) };
+  if (typeof payload.dataUrl === 'string') {
+    payload.dataUrl = '[omitted]';
+  }
+  return payload;
+}
+
+function normalizeUsageForSSE(usage: any): any {
+  if (!usage || typeof usage !== 'object') return usage;
+  const normalized = { ...usage };
+  const inputDetails =
+    (usage as any).input_tokens_details ||
+    (usage as any).input_token_details;
+  if (inputDetails && typeof inputDetails === 'object') {
+    const imageTokens = (inputDetails as any).image_tokens;
+    const textTokens = (inputDetails as any).text_tokens;
+    if (typeof imageTokens === 'number') {
+      (normalized as any).image_tokens = imageTokens;
+    }
+    if (typeof textTokens === 'number') {
+      (normalized as any).text_tokens = textTokens;
+    }
+  }
+  return normalized;
 }
 
 function logExecutorStreamInit(details: {
@@ -267,6 +297,34 @@ chatRouter.post('/exec/stream/init', async (req: Request, res: Response) => {
       error: 'Plan payload is required when planId is not provided',
       requestId,
     });
+  }
+
+  if (roomId && snapshots) {
+    try {
+      sceneMirrorService.updateSnapshots(roomId, snapshots);
+    } catch (error: any) {
+      if (error instanceof SnapshotTooLargeError) {
+        return res.status(413).json({
+          success: false,
+          code: 'SNAPSHOT_TOO_LARGE',
+          error: error.message,
+          requestId,
+        });
+      }
+      if (error instanceof RoomLimitExceededError) {
+        return res.status(413).json({
+          success: false,
+          code: 'SNAPSHOT_ROOM_LIMIT',
+          error: error.message,
+          requestId,
+        });
+      }
+      console.warn('[StreamInit] Failed to persist snapshots', {
+        requestId,
+        roomId,
+        message: error?.message,
+      });
+    }
   }
 
   const streamId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -390,33 +448,31 @@ chatStreamRouter.get('/:streamId', requireStreamToken, acquireStreamSlot, async 
   let toolDefinitions: Array<Record<string, unknown>> | undefined = undefined;
 
   if (filteredToolNames.length > 0) {
-    const mcpUrl = process.env.MCP_SERVER_URL;
-    if (!mcpUrl) {
-      logExecutorError('MCP_REQUIRED', 'MCP_SERVER_URL not configured', requestId);
-      return res.status(500).json({
-        success: false,
-        code: 'MCP_SERVER_NOT_CONFIGURED',
-        error: 'MCP server URL is required but not configured',
-        requestId,
-      });
-    }
-
-    const mcpLabel = process.env.MCP_SERVER_LABEL || 'embraceboard';
-    const mcpToken = process.env.MCP_SERVER_TOKEN;
-
-    toolDefinitions = [
-      {
-        type: 'mcp',
-        server_label: mcpLabel,
-        server_url: mcpUrl,
-        allowed_tools: filteredToolNames,
-        require_approval: 'never',
-        headers: {
-          ...(mcpToken ? { Authorization: `Bearer ${mcpToken}` } : {}),
-          ...(context.roomId ? { 'X-Room-Id': context.roomId } : {}),
-        },
-      },
-    ];
+    toolDefinitions = filteredToolNames.map((toolName) => {
+      const metadata = getToolMetadata(toolName as RegisteredToolName)!;
+      const schema = metadata.schema as Record<string, unknown>;
+      const properties =
+        schema && typeof schema === 'object' && (schema as any).properties
+          ? (schema as any).properties
+          : {};
+      const requiredKeys = Object.keys(properties);
+      const parameters = {
+        type: 'object',
+        properties,
+        required: requiredKeys,
+        additionalProperties:
+          typeof (schema as any).additionalProperties === 'boolean'
+            ? (schema as any).additionalProperties
+            : false,
+      };
+      return {
+        type: 'function',
+        name: metadata.name,
+        description: metadata.description,
+        parameters,
+        strict: true,
+      };
+    });
   }
   const executorModelName = context.executorModel || process.env.OPENAI_RESPONSES_MODEL_EXEC || 'gpt-4o';
   const executorStart = Date.now();
@@ -453,6 +509,7 @@ chatStreamRouter.get('/:streamId', requireStreamToken, acquireStreamSlot, async 
 
   let assistantBuffer = '';
   const assistantTimestamp = new Date().toISOString();
+  const promptCacheRetention = (process.env.OPENAI_PROMPT_CACHE_RETENTION as any) || undefined;
 
   const finalizeAssistantMessage = () => {
     if (!assistantBuffer) return;
@@ -481,6 +538,7 @@ chatStreamRouter.get('/:streamId', requireStreamToken, acquireStreamSlot, async 
       reasoningMode,
       roomId: context.roomId,
       viewerUserId: context.viewerUserId,
+      promptCacheRetention,
       signal: controller.signal,
       onToken: (chunk) => {
         assistantBuffer += chunk;
@@ -489,7 +547,27 @@ chatStreamRouter.get('/:streamId', requireStreamToken, acquireStreamSlot, async 
       onDone: ({ usage, responseId } = {}) => {
         finalizeAssistantMessage();
         if (usage) {
-          sendSSE(res, { event: 'usage', data: { usage, responseId } });
+          const normalizedUsage = normalizeUsageForSSE(usage);
+          const inputTokens = (normalizedUsage as any).input_tokens;
+          const outputTokens = (normalizedUsage as any).output_tokens;
+          const totalTokens = (normalizedUsage as any).total_tokens;
+          const imageTokens = (normalizedUsage as any).image_tokens;
+          const textTokens = (normalizedUsage as any).text_tokens;
+          const reasoningTokens =
+            (normalizedUsage as any).reasoning_tokens ??
+            (normalizedUsage as any).output_tokens_details?.reasoning_tokens;
+          logMetric({
+            metric: 'executor.usage',
+            requestId,
+            responseId,
+            input_tokens: inputTokens,
+            output_tokens: outputTokens,
+            total_tokens: totalTokens,
+            image_tokens: imageTokens,
+            text_tokens: textTokens,
+            reasoning_tokens: reasoningTokens,
+          });
+          sendSSE(res, { event: 'usage', data: { usage: normalizedUsage, responseId } });
         }
         sendSSE(res, { event: 'done' });
         logExecutorLatency(Date.now() - executorStart, requestId);
@@ -503,37 +581,7 @@ chatStreamRouter.get('/:streamId', requireStreamToken, acquireStreamSlot, async 
         logExecutorToolCalled(toolName, requestId);
       },
       onToolCallResult: ({ toolName, result }) => {
-        sendSSE(res, { event: 'toolCallResult', data: { toolName, result } });
-        if (result && typeof result === 'object') {
-          const payload = result as Record<string, unknown>;
-          const legacyFailure = Object.prototype.hasOwnProperty.call(payload, 'success')
-            ? (payload as any).success === false
-            : false;
-          const mcpFailure = Object.prototype.hasOwnProperty.call(payload, 'isError')
-            ? (payload as any).isError === true
-            : false;
-          const isFailure = legacyFailure || mcpFailure;
-          if (isFailure) {
-            const explicitError = payload.error ?? payload.message;
-            const mcpContent = Array.isArray(payload.content)
-              ? payload.content
-                  .map((entry: any) => {
-                    if (entry?.type === 'text') {
-                      return entry.text;
-                    }
-                    return '';
-                  })
-                  .filter(Boolean)
-                  .join('\n')
-              : undefined;
-            const message =
-              explicitError ||
-              mcpContent ||
-              `Tool "${toolName}" execution failed`;
-            logExecutorToolFailed(toolName, String(message), requestId);
-            handleError(String(message), 'TOOL_EXECUTION_FAILED');
-          }
-        }
+        sendSSE(res, { event: 'toolCallResult', data: { toolName, result: sanitizeToolResult(result) } });
       },
     })
     .catch((err) => {
