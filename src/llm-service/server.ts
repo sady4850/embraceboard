@@ -7,7 +7,6 @@ import { attachUserId } from './middleware/auth';
 import healthRouter from './routes/health';
 import chatRouter, { chatStreamRouter } from './routes/chat';
 import aiRouter from './routes/ai';
-import internalRouter from './routes/internal';
 
 const app = express();
 
@@ -28,9 +27,6 @@ app.use(clerkMiddleware());
 
 // Public routes
 app.use('/', healthRouter);
-
-// Internal API routes (authenticated with internal token)
-app.use('/internal', internalRouter);
 
 // Public stream endpoint (secured via stream token)
 app.use('/v1/chat/exec/stream', chatStreamRouter);
