@@ -8,13 +8,17 @@ import {
   GET_VIEW_SNAPSHOT_JSON_SCHEMA,
   GET_CANVAS_SNAPSHOT_JSON_SCHEMA,
   GET_SELECTION_SNAPSHOT_JSON_SCHEMA,
+  CREATE_FLOWCHART_TOOL,
+  CREATE_FLOWCHART_JSON_SCHEMA,
+  CREATE_FLOWCHART_TOOL_DESCRIPTION,
 } from './contracts';
 
 export type RegisteredToolName =
   | typeof TOOL_NAME
   | typeof SNAPSHOT_TOOL_VIEW
   | typeof SNAPSHOT_TOOL_CANVAS
-  | typeof SNAPSHOT_TOOL_SELECTION;
+  | typeof SNAPSHOT_TOOL_SELECTION
+  | typeof CREATE_FLOWCHART_TOOL;
 
 export interface RegisteredTool {
   name: RegisteredToolName;
@@ -50,6 +54,12 @@ const TOOL_REGISTRY: Record<RegisteredToolName, RegisteredTool> = {
       'Return a transparent snapshot of the currently selected elements. Default to this when the user says "this one" or mentions highlighted/selected items; start with low and escalate to high only if text or details are unreadable.',
     requiresRoomContext: true,
     schema: GET_SELECTION_SNAPSHOT_JSON_SCHEMA as Record<string, unknown>,
+  },
+  [CREATE_FLOWCHART_TOOL]: {
+    name: CREATE_FLOWCHART_TOOL,
+    description: CREATE_FLOWCHART_TOOL_DESCRIPTION,
+    requiresRoomContext: true,
+    schema: CREATE_FLOWCHART_JSON_SCHEMA as Record<string, unknown>,
   },
 };
 

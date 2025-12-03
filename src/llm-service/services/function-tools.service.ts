@@ -7,6 +7,10 @@ import {
   GetCanvasSnapshotParamsSchema,
   GetSelectionSnapshotParamsSchema,
   GetViewSnapshotParamsSchema,
+  CREATE_FLOWCHART_TOOL,
+  CreateFlowchartParamsSchema,
+  CreateFlowchartResponse,
+  CreateFlowchartErrorCode,
 } from '../contracts';
 import { elementFilterService } from './element-filter.service';
 import {
@@ -15,6 +19,10 @@ import {
   SnapshotNotFoundError,
   SnapshotStaleError,
 } from './scene-mirror.service';
+import { mermaidParserService } from './mermaid-parser.service';
+import { flowchartLayoutService } from './flowchart-layout.service';
+import { excalidrawElementBuilderService } from './excalidraw-element-builder.service';
+import { canvasBotClient } from './canvas-bot-client.service';
 
 export type FunctionCallResultBlock =
   | { type: 'input_text'; text: string }
@@ -197,6 +205,9 @@ export async function executeFunctionCall(
         blocks: makeSnapshotBlocks(`get_selection_snapshot ${resolution}`, snapshot),
       };
     }
+    case CREATE_FLOWCHART_TOOL: {
+      return handleCreateFlowchart(args, context);
+    }
     default:
       throw new ToolExecutionError(`Unknown function call "${name}"`, 'UNKNOWN_TOOL');
   }
@@ -218,4 +229,152 @@ export function mapSnapshotError(error: unknown): Error {
     return new ToolExecutionError(error.message, 'SNAPSHOT_STALE');
   }
   return mapToolError(error);
+}
+
+async function handleCreateFlowchart(
+  args: unknown,
+  context: FunctionCallContext
+): Promise<FunctionCallResult> {
+  const roomId = ensureRoomId(context.roomId);
+
+  try {
+    // Validate parameters
+    let params;
+    try {
+      params = CreateFlowchartParamsSchema.parse(args ?? {});
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Invalid parameters: ${error.message}`,
+        CreateFlowchartErrorCode.INVALID_PARAMS
+      );
+    }
+
+    console.log('[CreateFlowchart] Parsing Mermaid syntax', { mermaidLength: params.mermaid.length });
+
+    // Check bot connection status
+    const botStatus = canvasBotClient.getStatus(roomId);
+    if (botStatus !== 'connected') {
+      throw new ToolExecutionError(
+        `Bot not connected to room (status: ${botStatus})`,
+        CreateFlowchartErrorCode.BOT_NOT_CONNECTED
+      );
+    }
+
+    // Parse Mermaid syntax
+    let ast;
+    try {
+      ast = mermaidParserService.parse(params.mermaid);
+      console.log('[CreateFlowchart] Parsed AST', { nodeCount: ast.nodes.size, edgeCount: ast.edges.length });
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Failed to parse Mermaid syntax: ${error.message}`,
+        CreateFlowchartErrorCode.PARSE_ERROR
+      );
+    }
+
+    // Get viewport (with fallback)
+    const viewport = sceneMirrorService.getViewport(roomId);
+    const viewportCenter = viewport
+      ? { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 }
+      : { x: 0, y: 0 }; // Default center if no viewport
+
+    // Layout flowchart
+    let layout;
+    try {
+      layout = flowchartLayoutService.layout(ast, viewportCenter);
+      console.log('[CreateFlowchart] Layout complete', {
+        nodeCount: layout.nodes.length,
+        boundingBox: layout.boundingBox,
+      });
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Failed to layout flowchart: ${error.message}`,
+        CreateFlowchartErrorCode.LAYOUT_ERROR
+      );
+    }
+
+    // Get existing element IDs to avoid collisions
+    let existingElements;
+    try {
+      existingElements = sceneMirrorService.getElements(roomId);
+    } catch (error) {
+      throw mapSnapshotError(error);
+    }
+    const existingIds = new Set(existingElements.map(e => e.id));
+
+    // Build Excalidraw elements
+    let elements;
+    try {
+      elements = excalidrawElementBuilderService.build(layout, existingIds);
+      console.log('[CreateFlowchart] Built elements', { elementCount: elements.length });
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Failed to build elements: ${error.message}`,
+        CreateFlowchartErrorCode.BUILD_ERROR
+      );
+    }
+
+    // Broadcast elements (merge with existing to create full scene update)
+    // Excalidraw expects SCENE_UPDATE to contain ALL elements, not just additions
+    try {
+      const allElements = [...existingElements, ...elements];
+      await canvasBotClient.broadcastElements(roomId, allElements);
+      console.log(`[CreateFlowchart] Broadcasting to room ${roomId}: ${elements.length} new elements, ${allElements.length} total elements`);
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Failed to broadcast elements: ${error.message}`,
+        CreateFlowchartErrorCode.BROADCAST_ERROR
+      );
+    }
+
+    // Return success response
+    const result: CreateFlowchartResponse = {
+      success: true,
+      elementIds: elements.map(e => e.id),
+      nodeCount: ast.nodes.size,
+      edgeCount: ast.edges.length,
+    };
+
+    return {
+      result,
+      blocks: [
+        {
+          type: 'input_text',
+          text: `✅ TASK COMPLETE: Flowchart created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The flowchart is visible on the canvas. STOP - Do NOT call create_flowchart again. The user's request is fully satisfied.`,
+        },
+      ],
+    };
+  } catch (error: any) {
+    // Handle ToolExecutionError
+    if (error instanceof ToolExecutionError) {
+      const errorResult: CreateFlowchartResponse = {
+        success: false,
+        elementIds: [],
+        nodeCount: 0,
+        edgeCount: 0,
+        error: {
+          code: error.code || CreateFlowchartErrorCode.INTERNAL_ERROR,
+          message: error.message,
+        },
+      };
+
+      // Add guidance for parse errors
+      const guidance = error.code === CreateFlowchartErrorCode.PARSE_ERROR
+        ? ' Fix the syntax and try again with simpler labels (avoid special characters, keep labels short).'
+        : '';
+      
+      return {
+        result: errorResult,
+        blocks: [
+          {
+            type: 'input_text',
+            text: `FAILED: ${error.message}${guidance}`,
+          },
+        ],
+      };
+    }
+
+    // Handle unexpected errors
+    throw error;
+  }
 }

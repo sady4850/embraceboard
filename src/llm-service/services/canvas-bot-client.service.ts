@@ -1,7 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 import { botRegistry, BotRecord } from './bot-registry';
 import { sceneMirrorService } from './scene-mirror.service';
-import { decryptAndParse } from '../utils/crypto';
+import { decryptAndParse, encryptMessage, generateIV } from '../utils/crypto';
 import { ExcalidrawElement } from '../contracts';
 
 /**
@@ -380,6 +380,65 @@ export class CanvasBotClient {
     if (bot) {
       bot.status = status;
       console.log(`[CanvasBot] Updated bot status for room ${roomId}`, { status });
+    }
+  }
+
+  /**
+   * Broadcast elements to canvas as SCENE_UPDATE message
+   * 
+   * @param roomId - Room ID to broadcast to
+   * @param elements - Excalidraw elements to broadcast
+   * @throws Error if bot not connected or room not found
+   */
+  async broadcastElements(roomId: string, elements: ExcalidrawElement[]): Promise<void> {
+    const connection = this.connections.get(roomId);
+
+    if (!connection) {
+      throw new Error(`Bot not connected to room ${roomId}`);
+    }
+
+    if (connection.status !== 'connected') {
+      throw new Error(`Bot connection status is ${connection.status}, not connected`);
+    }
+
+    if (!connection.socket.connected) {
+      throw new Error(`Socket not connected for room ${roomId}`);
+    }
+
+    try {
+      // Create SCENE_UPDATE message
+      const message = {
+        type: 'SCENE_UPDATE',
+        payload: {
+          elements: elements
+        }
+      };
+
+      // Serialize to JSON
+      const jsonString = JSON.stringify(message);
+      const dataBuffer = Buffer.from(jsonString, 'utf8');
+
+      // Encrypt message
+      const iv = generateIV();
+      const encryptedBuffer = encryptMessage(dataBuffer, connection.roomKey, iv);
+
+      // Convert Buffer to ArrayBuffer for socket emission
+      // Web Crypto API expects the encrypted buffer to include auth tag at the end (last 16 bytes)
+      // Our encryptMessage already appends the auth tag, so we need to convert Buffer to ArrayBuffer
+      // Create a new ArrayBuffer and copy the data to ensure clean conversion
+      const arrayBuffer = new ArrayBuffer(encryptedBuffer.length);
+      const view = new Uint8Array(arrayBuffer);
+      view.set(encryptedBuffer);
+
+      // Broadcast via socket
+      connection.socket.emit('server-broadcast', roomId, arrayBuffer, iv);
+
+      console.log(`[CanvasBot] Broadcasted ${elements.length} elements to room ${roomId}`);
+    } catch (error: any) {
+      console.error(`[CanvasBot] Failed to broadcast elements to room ${roomId}`, {
+        error: error.message,
+      });
+      throw error;
     }
   }
 
