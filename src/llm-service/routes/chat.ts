@@ -24,6 +24,7 @@ const DEFAULT_STREAM_INSTRUCTIONS =
     'You are the EmbraceBoard canvas assistant. Respond concisely and reference the live canvas when possible.',
     'Always use available tools to inspect the current canvas before answering questions about counts, elements, or the live board state; do not rely on prior messages for canvas facts.',
     'Snapshot tools: prefer low resolution first; if details are unreadable, request high once. If hashStatus is "unchanged", mention that you are reusing the previous image and avoid reattaching the payload.',
+    'CRITICAL: When a tool returns success=true or "TASK COMPLETE", STOP calling that tool. Do NOT retry successful tool calls. Each tool should be called at most once per user request unless explicitly needed for verification.',
   ].join(' ');
 
 // POST /v1/chat/plan

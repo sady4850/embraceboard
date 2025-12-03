@@ -13,4 +13,7 @@ export * from './excalidraw-types';
 // Snapshot tools
 export * from './snapshot-tools';
 
+// Create flowchart tool
+export * from './create-flowchart';
+
 

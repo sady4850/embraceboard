@@ -122,3 +122,51 @@ export function decryptAndParse(
   const decrypted = decryptMessage(encryptedData, roomKey, iv);
   return parseDecryptedPayload(decrypted);
 }
+
+/**
+ * Encrypt message using AES-128-GCM
+ * 
+ * @param data - Data to encrypt (Buffer or string)
+ * @param roomKey - Room encryption key (22-char base64url JWK string)
+ * @param iv - 12-byte initialization vector (generate new one for each message)
+ * @returns Encrypted buffer with auth tag appended (last 16 bytes)
+ */
+export function encryptMessage(
+  data: Buffer | string,
+  roomKey: string,
+  iv: Uint8Array
+): Buffer {
+  try {
+    // Convert roomKey from base64url JWK format to 16-byte buffer
+    const key = roomKeyToBuffer(roomKey);
+
+    // Convert data to Buffer if string
+    const dataBuffer = typeof data === 'string' 
+      ? Buffer.from(data, 'utf8') 
+      : data;
+
+    // Create cipher for AES-128-GCM
+    const cipher = crypto.createCipheriv('aes-128-gcm', key, Buffer.from(iv));
+
+    // Encrypt
+    const encrypted = Buffer.concat([
+      cipher.update(dataBuffer),
+      cipher.final()
+    ]);
+
+    // Get auth tag (GCM mode includes authentication tag)
+    const authTag = cipher.getAuthTag();
+
+    // Append auth tag to encrypted data (last 16 bytes)
+    return Buffer.concat([encrypted, authTag]);
+  } catch (error: any) {
+    throw new Error(`Encryption failed: ${error.message}`);
+  }
+}
+
+/**
+ * Generate random IV for encryption
+ */
+export function generateIV(): Uint8Array {
+  return crypto.randomBytes(12);
+}
