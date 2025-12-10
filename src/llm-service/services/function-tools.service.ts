@@ -11,6 +11,8 @@ import {
   CreateFlowchartParamsSchema,
   CreateFlowchartResponse,
   CreateFlowchartErrorCode,
+  SEARCH_DOCUMENTS_TOOL,
+  SearchDocumentsParamsSchema,
 } from '../contracts';
 import { elementFilterService } from './element-filter.service';
 import {
@@ -23,6 +25,7 @@ import { mermaidParserService } from './mermaid-parser.service';
 import { flowchartLayoutService } from './flowchart-layout.service';
 import { excalidrawElementBuilderService } from './excalidraw-element-builder.service';
 import { canvasBotClient } from './canvas-bot-client.service';
+import { search as ragSearch } from './rag.service';
 
 export type FunctionCallResultBlock =
   | { type: 'input_text'; text: string }
@@ -36,6 +39,7 @@ export interface FunctionCallResult {
 export interface FunctionCallContext {
   roomId?: string;
   viewerUserId?: string;
+  userId?: string;
 }
 
 export class ToolExecutionError extends Error {
@@ -207,6 +211,34 @@ export async function executeFunctionCall(
     }
     case CREATE_FLOWCHART_TOOL: {
       return handleCreateFlowchart(args, context);
+    }
+    case SEARCH_DOCUMENTS_TOOL: {
+      const params = SearchDocumentsParamsSchema.parse(args ?? {});
+      if (!context.userId) {
+        throw new ToolExecutionError('userId required for document search', 'USER_REQUIRED');
+      }
+      const { chunks, totalFound } = await ragSearch(context.userId, params.query, params.limit ?? 5);
+      
+      // Convert chunks to citation format for frontend
+      const citations = chunks.map((chunk, index) => ({
+        index: index + 1, // 1-based index for citations
+        chunkId: chunk.chunkId,
+        documentId: chunk.documentId,
+        page: chunk.page ?? undefined,
+        snippet: chunk.content.substring(0, 200), // First 200 chars as snippet
+      }));
+      
+      return {
+        result: { 
+          chunks, 
+          totalFound,
+          citations, // Include citations for frontend extraction
+        },
+        blocks: [
+          { type: 'input_text', text: `search_documents returned ${totalFound} chunk(s)` },
+          { type: 'input_text', text: JSON.stringify({ chunks, totalFound, citations }) },
+        ],
+      };
     }
     default:
       throw new ToolExecutionError(`Unknown function call "${name}"`, 'UNKNOWN_TOOL');

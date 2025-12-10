@@ -25,6 +25,7 @@ const DEFAULT_STREAM_INSTRUCTIONS =
     'Always use available tools to inspect the current canvas before answering questions about counts, elements, or the live board state; do not rely on prior messages for canvas facts.',
     'Snapshot tools: prefer low resolution first; if details are unreadable, request high once. If hashStatus is "unchanged", mention that you are reusing the previous image and avoid reattaching the payload.',
     'CRITICAL: When a tool returns success=true or "TASK COMPLETE", STOP calling that tool. Do NOT retry successful tool calls. Each tool should be called at most once per user request unless explicitly needed for verification.',
+    'When using search_documents tool results, include citation markers in your response using full-width brackets: 〖R:1〗 for the first result, 〖R:2〗 for the second, etc. Place citations immediately after the information you\'re referencing from the documents.',
   ].join(' ');
 
 // POST /v1/chat/plan
@@ -539,6 +540,7 @@ chatStreamRouter.get('/:streamId', requireStreamToken, acquireStreamSlot, async 
       reasoningMode,
       roomId: context.roomId,
       viewerUserId: context.viewerUserId,
+      userId,
       promptCacheRetention,
       signal: controller.signal,
       onToken: (chunk) => {

@@ -11,6 +11,9 @@ import {
   CREATE_FLOWCHART_TOOL,
   CREATE_FLOWCHART_JSON_SCHEMA,
   CREATE_FLOWCHART_TOOL_DESCRIPTION,
+  SEARCH_DOCUMENTS_TOOL,
+  SEARCH_DOCUMENTS_JSON_SCHEMA,
+  SEARCH_DOCUMENTS_TOOL_DESCRIPTION,
 } from './contracts';
 
 export type RegisteredToolName =
@@ -18,7 +21,8 @@ export type RegisteredToolName =
   | typeof SNAPSHOT_TOOL_VIEW
   | typeof SNAPSHOT_TOOL_CANVAS
   | typeof SNAPSHOT_TOOL_SELECTION
-  | typeof CREATE_FLOWCHART_TOOL;
+  | typeof CREATE_FLOWCHART_TOOL
+  | typeof SEARCH_DOCUMENTS_TOOL;
 
 export interface RegisteredTool {
   name: RegisteredToolName;
@@ -60,6 +64,12 @@ const TOOL_REGISTRY: Record<RegisteredToolName, RegisteredTool> = {
     description: CREATE_FLOWCHART_TOOL_DESCRIPTION,
     requiresRoomContext: true,
     schema: CREATE_FLOWCHART_JSON_SCHEMA as Record<string, unknown>,
+  },
+  [SEARCH_DOCUMENTS_TOOL]: {
+    name: SEARCH_DOCUMENTS_TOOL,
+    description: SEARCH_DOCUMENTS_TOOL_DESCRIPTION,
+    requiresRoomContext: false,
+    schema: SEARCH_DOCUMENTS_JSON_SCHEMA as Record<string, unknown>,
   },
 };
 
