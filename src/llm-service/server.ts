@@ -7,6 +7,7 @@ import { attachUserId } from './middleware/auth';
 import healthRouter from './routes/health';
 import chatRouter, { chatStreamRouter } from './routes/chat';
 import aiRouter from './routes/ai';
+import ragRouter, { ragStreamRouter } from './routes/rag';
 
 const app = express();
 
@@ -22,20 +23,22 @@ console.log('[llm-service] Using executor model:', executorModel);
 // Core middleware
 app.use(requestId);
 app.use(corsMiddleware);
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '10mb' }));
 app.use(clerkMiddleware());
 
 // Public routes
 app.use('/', healthRouter);
 
-// Public stream endpoint (secured via stream token)
+// Public stream endpoints (secured via stream token)
 app.use('/v1/chat/exec/stream', chatStreamRouter);
+app.use('/v1/rag/embed-events', ragStreamRouter);
 
 // Authenticated routes under /v1
 app.use('/v1', requireAuth(), attachUserId);
 
 app.use('/v1/chat', chatRouter);
 app.use('/v1/ai', aiRouter);
+app.use('/v1/rag', ragRouter);
 
 // Global error handler (incl. Clerk errors)
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

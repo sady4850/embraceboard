@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@clerk/express": "^1.0.0",
+    "@sady4850/prisma-client": "^0.1.1",
     "cors": "^2.8.5",
     "dagre": "^0.8.5",
     "dotenv": "^17.2.3",

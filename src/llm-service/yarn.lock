@@ -67,6 +67,18 @@
     "@jridgewell/resolve-uri" "^3.0.3"
     "@jridgewell/sourcemap-codec" "^1.4.10"
 
+"@prisma/client@5.22.0":
+  version "5.22.0"
+  resolved "https://registry.yarnpkg.com/@prisma/client/-/client-5.22.0.tgz#da1ca9c133fbefe89e0da781c75e1c59da5f8802"
+  integrity sha512-M0SVXfyHnQREBKxCgyo7sffrKttwE6R8PMq330MIUF0pTwjUhLbW84pFDlf06B27XyCR++VtjugEnIHdr07SVA==
+
+"@sady4850/prisma-client@^0.1.1":
+  version "0.1.1"
+  resolved "https://npm.pkg.github.com/download/@sady4850/prisma-client/0.1.1/479cd59aa8964db223f70f232ee636e1d9ddee4c#479cd59aa8964db223f70f232ee636e1d9ddee4c"
+  integrity sha512-TkqWYC4zgREljR2Gj2/bxvHQaiVTviXin161lFBHqNFqqLrVllSJyU8vSgVV1yM6/wF9z8fTI/v2F4LdDSd/lw==
+  dependencies:
+    "@prisma/client" "5.22.0"
+
 "@socket.io/component-emitter@~3.1.0":
   version "3.1.2"
   resolved "https://registry.yarnpkg.com/@socket.io/component-emitter/-/component-emitter-3.1.2.tgz#821f8442f4175d8f0467b9daf26e3a18e2d02af2"

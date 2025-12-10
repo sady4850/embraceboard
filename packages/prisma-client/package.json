@@ -1,0 +1,22 @@
+{
+  "name": "@sady4850/prisma-client",
+  "version": "0.1.1",
+  "private": false,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "copy-schema": "cp ../../src/app-api/prisma/schema.prisma ./schema.prisma",
+    "generate": "yarn copy-schema && prisma generate --schema ./schema.prisma --generator client",
+    "build": "rm -rf dist && yarn generate && mkdir -p dist/.prisma && cp -R node_modules/.prisma/client dist/.prisma/client && cp index.js dist/index.js && cp index.d.ts dist/index.d.ts",
+    "prepare": "yarn build"
+  },
+  "dependencies": {
+    "@prisma/client": "5.22.0"
+  },
+  "devDependencies": {
+    "prisma": "5.22.0"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com/"
+  }
+}

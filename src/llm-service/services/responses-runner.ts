@@ -35,6 +35,7 @@ export interface ResponsesStreamOptions extends StreamCallbacks {
   tools?: ToolDefinition[];
   roomId?: string;
   viewerUserId?: string;
+  userId?: string;
   signal?: AbortSignal;
   reasoningMode?: ReasoningMode;
   promptCacheRetention?: 'short' | 'long' | '24h';
@@ -166,6 +167,7 @@ export class ResponsesRunner {
                   const result = await runFunctionCall(call.name, parsedArgs ?? {}, {
                     roomId: options.roomId,
                     viewerUserId: options.viewerUserId,
+                    userId: options.userId,
                   });
                   continuationItems.push({
                     outputIndex: call.outputIndex ?? 0,
