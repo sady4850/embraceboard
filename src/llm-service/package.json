@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "nodemon --exec ts-node server.ts",
-    "build": "tsc",
+    "build": "npx prisma generate --schema ./node_modules/@sady4850/prisma-client/schema.prisma && tsc",
     "start": "node dist/server.js",
     "lint": "tsc --noEmit",
     "test:planner": "ts-node ./tests/planning.service.test.ts",
