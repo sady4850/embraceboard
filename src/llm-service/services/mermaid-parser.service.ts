@@ -7,7 +7,15 @@
 
 export interface FlowchartAST {
   direction: 'TD' | 'LR' | 'BT' | 'RL';
-  nodes: Map<string, { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' }>;
+  nodes: Map<
+    string,
+    {
+      id: string;
+      label: string;
+      shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle';
+      icon?: string;
+    }
+  >;
   edges: Array<{ from: string; to: string; type: 'arrow' | 'line'; label?: string }>;
 }
 
@@ -71,7 +79,10 @@ export class MermaidParserService {
       throw new ParseError(`Invalid flowchart declaration: ${firstLine}. Expected "flowchart TD/LR/BT/RL" or "graph TD/LR"`);
     }
 
-    const nodes = new Map<string, { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' }>();
+    const nodes = new Map<
+      string,
+      { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle'; icon?: string }
+    >();
     const edges: Array<{ from: string; to: string; type: 'arrow' | 'line'; label?: string }> = [];
 
     // Parse remaining lines
@@ -116,7 +127,7 @@ export class MermaidParserService {
    */
   private parseLine(
     line: string,
-    nodes: Map<string, { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' }>,
+    nodes: Map<string, { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle'; icon?: string }>,
     edges: Array<{ from: string; to: string; type: 'arrow' | 'line'; label?: string }>
   ): void {
     // Try to parse as edge first (most common)
@@ -126,14 +137,14 @@ export class MermaidParserService {
       
       // Extract nodes from edge (inline definitions)
       if (edgeMatch.fromNode) {
-        this.addNode(edgeMatch.fromNode.id, edgeMatch.fromNode.label, edgeMatch.fromNode.shape, nodes);
+        this.addNode(edgeMatch.fromNode.id, edgeMatch.fromNode.label, edgeMatch.fromNode.shape, nodes, edgeMatch.fromNode.icon);
       } else {
         // If node not defined inline, create it with id as label
         this.addNode(edgeMatch.from, edgeMatch.from, 'rectangle', nodes);
       }
       
       if (edgeMatch.toNode) {
-        this.addNode(edgeMatch.toNode.id, edgeMatch.toNode.label, edgeMatch.toNode.shape, nodes);
+        this.addNode(edgeMatch.toNode.id, edgeMatch.toNode.label, edgeMatch.toNode.shape, nodes, edgeMatch.toNode.icon);
       } else {
         // If node not defined inline, create it with id as label
         this.addNode(edgeMatch.to, edgeMatch.to, 'rectangle', nodes);
@@ -145,7 +156,7 @@ export class MermaidParserService {
     // Try to parse as standalone node definition
     const nodeMatch = this.parseNodeDefinition(line);
     if (nodeMatch) {
-      this.addNode(nodeMatch.id, nodeMatch.label, nodeMatch.shape, nodes);
+      this.addNode(nodeMatch.id, nodeMatch.label, nodeMatch.shape, nodes, nodeMatch.icon);
       return;
     }
 
@@ -165,8 +176,18 @@ export class MermaidParserService {
     to: string;
     type: 'arrow' | 'line';
     label?: string;
-    fromNode?: { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' };
-    toNode?: { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' };
+    fromNode?: {
+      id: string;
+      label: string;
+      shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle';
+      icon?: string;
+    };
+    toNode?: {
+      id: string;
+      label: string;
+      shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle';
+      icon?: string;
+    };
   } {
     const fromId = match[1];
     const fromShape = match[2];
@@ -195,8 +216,8 @@ export class MermaidParserService {
     to: string;
     type: 'arrow' | 'line';
     label?: string;
-    fromNode?: { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' };
-    toNode?: { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' };
+    fromNode?: { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle'; icon?: string };
+    toNode?: { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle'; icon?: string };
   } | null {
     // Match arrow: --> or ==>
     const arrowMatch = line.match(MermaidParserService.ARROW_REGEX);
@@ -227,7 +248,7 @@ export class MermaidParserService {
   private parseInlineNode(
     id: string,
     shapeSyntax: string
-  ): { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' } {
+  ): { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle'; icon?: string } {
     // Extract label from shape syntax
     let label = '';
     let shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' = 'rectangle';
@@ -278,7 +299,9 @@ export class MermaidParserService {
       label = id;
     }
 
-    return { id, label, shape };
+    const { label: cleanLabel, icon } = this.extractIcon(label);
+
+    return { id, label: cleanLabel, shape, icon };
   }
 
   /**
@@ -288,6 +311,7 @@ export class MermaidParserService {
     id: string;
     label: string;
     shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle';
+    icon?: string;
   } | null {
     // Match: ID[text], ID[] (empty), ID{text}, ID{} (empty), ID(text), ID() (empty), ID((text)), ID((empty)), ID[[text]], ID[[empty]], ID([text]), ID([empty])
     // Note: Order matters - more specific patterns first (([text]) before (text), empty patterns before non-empty)
@@ -309,7 +333,8 @@ export class MermaidParserService {
     id: string,
     label: string,
     shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle',
-    nodes: Map<string, { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle' }>
+    nodes: Map<string, { id: string; label: string; shape: 'rectangle' | 'diamond' | 'ellipse' | 'stadium' | 'circle'; icon?: string }>,
+    icon?: string
   ): void {
     // If node already exists, update label if new label is different from id
     // This handles cases where node is first created with id as label, then redefined with inline definition
@@ -321,11 +346,28 @@ export class MermaidParserService {
       if (label !== id || existing.label === existing.id) {
         existing.label = label;
         existing.shape = shape;
+        existing.icon = icon ?? existing.icon;
+      }
+      if (icon && !existing.icon) {
+        existing.icon = icon;
       }
       return;
     }
 
-    nodes.set(id, { id, label, shape });
+    nodes.set(id, { id, label, shape, icon });
+  }
+
+  /**
+   * Extract "::icon(...)" suffix from a label, returning clean label + icon.
+   */
+  private extractIcon(label: string): { label: string; icon?: string } {
+    const iconMatch = label.match(/::icon\(([^)]+)\)/i);
+    if (!iconMatch || iconMatch.index === undefined) {
+      return { label };
+    }
+    const icon = iconMatch[1].trim();
+    const cleanLabel = (label.slice(0, iconMatch.index) + label.slice(iconMatch.index + iconMatch[0].length)).trim();
+    return { label: cleanLabel, icon: icon || undefined };
   }
 }
 
