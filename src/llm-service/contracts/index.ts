@@ -16,6 +16,8 @@ export * from './snapshot-tools';
 // Create flowchart tool
 export * from './create-flowchart';
 
+// Create mindmap tool
+export * from './create-mindmap';
+
 // RAG search tool
 export * from './rag-tools';
-

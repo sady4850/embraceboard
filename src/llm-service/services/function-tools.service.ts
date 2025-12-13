@@ -11,6 +11,10 @@ import {
   CreateFlowchartParamsSchema,
   CreateFlowchartResponse,
   CreateFlowchartErrorCode,
+  CREATE_MINDMAP_TOOL,
+  CreateMindmapParamsSchema,
+  CreateMindmapResponse,
+  CreateMindmapErrorCode,
   SEARCH_DOCUMENTS_TOOL,
   SearchDocumentsParamsSchema,
 } from '../contracts';
@@ -24,6 +28,9 @@ import {
 import { mermaidParserService } from './mermaid-parser.service';
 import { flowchartLayoutService } from './flowchart-layout.service';
 import { excalidrawElementBuilderService } from './excalidraw-element-builder.service';
+import { mermaidMindmapParserService } from './mermaid-mindmap-parser.service';
+import { mindmapLayoutService } from './mindmap-layout.service';
+import { mindmapElementBuilderService } from './mindmap-element-builder.service';
 import { canvasBotClient } from './canvas-bot-client.service';
 import { search as ragSearch } from './rag.service';
 
@@ -212,6 +219,9 @@ export async function executeFunctionCall(
     case CREATE_FLOWCHART_TOOL: {
       return handleCreateFlowchart(args, context);
     }
+    case CREATE_MINDMAP_TOOL: {
+      return handleCreateMindmap(args, context);
+    }
     case SEARCH_DOCUMENTS_TOOL: {
       const params = SearchDocumentsParamsSchema.parse(args ?? {});
       if (!context.userId) {
@@ -337,7 +347,11 @@ async function handleCreateFlowchart(
     // Build Excalidraw elements
     let elements;
     try {
-      elements = excalidrawElementBuilderService.build(layout, existingIds);
+      const startAfterIndex =
+        existingElements.length > 0
+          ? ((existingElements[existingElements.length - 1] as unknown as { index?: string }).index ?? null)
+          : null;
+      elements = excalidrawElementBuilderService.build(layout, existingIds, startAfterIndex);
       console.log('[CreateFlowchart] Built elements', { elementCount: elements.length });
     } catch (error: any) {
       throw new ToolExecutionError(
@@ -407,6 +421,145 @@ async function handleCreateFlowchart(
     }
 
     // Handle unexpected errors
+    throw error;
+  }
+}
+
+async function handleCreateMindmap(
+  args: unknown,
+  context: FunctionCallContext
+): Promise<FunctionCallResult> {
+  const roomId = ensureRoomId(context.roomId);
+
+  try {
+    let params;
+    try {
+      params = CreateMindmapParamsSchema.parse(args ?? {});
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Invalid parameters: ${error.message}`,
+        CreateMindmapErrorCode.INVALID_PARAMS
+      );
+    }
+
+    console.log('[CreateMindmap] Parsing Mermaid syntax', { mermaidLength: params.mermaid.length });
+
+    const botStatus = canvasBotClient.getStatus(roomId);
+    if (botStatus !== 'connected') {
+      throw new ToolExecutionError(
+        `Bot not connected to room (status: ${botStatus})`,
+        CreateMindmapErrorCode.BOT_NOT_CONNECTED
+      );
+    }
+
+    let parseResult;
+    try {
+      parseResult = mermaidMindmapParserService.parse(params.mermaid);
+      console.log('[CreateMindmap] Parsed AST', { nodeCount: parseResult.nodeCount });
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Failed to parse Mermaid syntax: ${error.message}`,
+        CreateMindmapErrorCode.PARSE_ERROR
+      );
+    }
+
+    const viewport = sceneMirrorService.getViewport(roomId);
+    const viewportCenter = viewport
+      ? { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 }
+      : { x: 0, y: 0 };
+
+    let layout;
+    try {
+      layout = mindmapLayoutService.layout(parseResult.root, viewportCenter);
+      console.log('[CreateMindmap] Layout complete', {
+        nodeCount: layout.nodes.length,
+        boundingBox: layout.boundingBox,
+      });
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Failed to layout mindmap: ${error.message}`,
+        CreateMindmapErrorCode.LAYOUT_ERROR
+      );
+    }
+
+    let existingElements;
+    try {
+      existingElements = sceneMirrorService.getElements(roomId);
+    } catch (error) {
+      throw mapSnapshotError(error);
+    }
+    const existingIds = new Set(existingElements.map(e => e.id));
+
+    let elements;
+    try {
+      const startAfterIndex =
+        existingElements.length > 0
+          ? ((existingElements[existingElements.length - 1] as unknown as { index?: string }).index ?? null)
+          : null;
+      elements = mindmapElementBuilderService.build(layout, existingIds, startAfterIndex);
+      console.log('[CreateMindmap] Built elements', { elementCount: elements.length });
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Failed to build elements: ${error.message}`,
+        CreateMindmapErrorCode.BUILD_ERROR
+      );
+    }
+
+    try {
+      const allElements = [...existingElements, ...elements];
+      await canvasBotClient.broadcastElements(roomId, allElements);
+      console.log(`[CreateMindmap] Broadcasting to room ${roomId}: ${elements.length} new elements, ${allElements.length} total elements`);
+    } catch (error: any) {
+      throw new ToolExecutionError(
+        `Failed to broadcast elements: ${error.message}`,
+        CreateMindmapErrorCode.BROADCAST_ERROR
+      );
+    }
+
+    const result: CreateMindmapResponse = {
+      success: true,
+      elementIds: elements.map(e => e.id),
+      nodeCount: layout.nodes.length,
+      edgeCount: layout.edges.length,
+    };
+
+    return {
+      result,
+      blocks: [
+        {
+          type: 'input_text',
+          text: `✅ TASK COMPLETE: Mindmap created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The mindmap is visible on the canvas. STOP - Do NOT call create_mindmap again. The user's request is fully satisfied.`,
+        },
+      ],
+    };
+  } catch (error: any) {
+    if (error instanceof ToolExecutionError) {
+      const errorResult: CreateMindmapResponse = {
+        success: false,
+        elementIds: [],
+        nodeCount: 0,
+        edgeCount: 0,
+        error: {
+          code: error.code || CreateMindmapErrorCode.INTERNAL_ERROR,
+          message: error.message,
+        },
+      };
+
+      const guidance = error.code === CreateMindmapErrorCode.PARSE_ERROR
+        ? ' Fix the syntax and try again (ensure "mindmap" is the first line, single root, no skipped levels).'
+        : '';
+
+      return {
+        result: errorResult,
+        blocks: [
+          {
+            type: 'input_text',
+            text: `FAILED: ${error.message}${guidance}`,
+          },
+        ],
+      };
+    }
+
     throw error;
   }
 }

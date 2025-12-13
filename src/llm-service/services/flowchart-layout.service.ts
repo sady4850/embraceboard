@@ -6,6 +6,7 @@
 
 import dagre from 'dagre';
 import { FlowchartAST } from './mermaid-parser.service';
+import { formatLabelWithIcon, normalizeIcon } from './excalidraw-base-builder.service';
 
 export interface LayoutNode {
   id: string;
@@ -15,6 +16,7 @@ export interface LayoutNode {
   height: number;
   label: string;
   shape: string;
+  icon?: string;
 }
 
 export interface LayoutEdge {
@@ -65,7 +67,7 @@ export class FlowchartLayoutService {
 
     // Add nodes with estimated sizes
     for (const [nodeId, node] of ast.nodes.entries()) {
-      const size = this.estimateNodeSize(node.label, node.shape);
+      const size = this.estimateNodeSize(node.label, node.shape, node.icon);
       g.setNode(nodeId, {
         width: size.width,
         height: size.height,
@@ -98,6 +100,7 @@ export class FlowchartLayoutService {
         height: dagreNode.height,
         label: astNode.label,
         shape: astNode.shape,
+        icon: astNode.icon,
       });
     }
 
@@ -223,13 +226,15 @@ export class FlowchartLayoutService {
   /**
    * Estimate node size based on label length and shape type
    */
-  private estimateNodeSize(label: string, shape: string): { width: number; height: number } {
+  private estimateNodeSize(label: string, shape: string, icon?: string): { width: number; height: number } {
     const charWidth = 10;
     const padding = 40;
     const minWidth = 80;
     const minHeight = 40;
 
-    let width = Math.max(minWidth, label.length * charWidth + padding);
+    const effectiveText = formatLabelWithIcon(label, normalizeIcon(icon));
+
+    let width = Math.max(minWidth, effectiveText.length * charWidth + padding);
     let height = minHeight;
 
     // Diamonds need more space for text
