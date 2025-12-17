@@ -528,7 +528,7 @@ async function handleCreateMindmap(
       blocks: [
         {
           type: 'input_text',
-          text: `✅ TASK COMPLETE: Mindmap created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The mindmap is visible on the canvas. STOP - Do NOT call create_mindmap again. The user's request is fully satisfied.`,
+          text: `✅ Mindmap created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The mindmap is visible on the canvas. If the user requested multiple mindmaps, you may call create_mindmap again for the next one; otherwise, proceed to answer/confirm completion.`,
         },
       ],
     };

@@ -57,22 +57,24 @@ async function testFunctionCallHandling() {
       { type: 'response.created', response: { id: 'resp_initial' } },
       {
         type: 'response.output_item.added',
-        item: { type: 'function_call', id: 'tool_1', name: 'list_elements' },
+        item: { type: 'function_call', id: 'tool_1', call_id: 'call_1', name: 'list_elements' },
         output_index: 0,
       },
       {
         type: 'response.function_call_arguments.delta',
         item_id: 'tool_1',
+        call_id: 'call_1',
         delta: '{"scope":"all"',
       },
       {
         type: 'response.function_call_arguments.done',
         item_id: 'tool_1',
+        call_id: 'call_1',
         arguments: '{"scope":"all"}',
       },
       {
         type: 'response.output_item.done',
-        item: { type: 'function_call', id: 'tool_1' },
+        item: { type: 'function_call', id: 'tool_1', call_id: 'call_1' },
       },
       { type: 'response.completed', response: { id: 'resp_initial' } },
     ],
@@ -122,11 +124,18 @@ async function testFunctionCallHandling() {
   assert.equal(bodies.length, 2, 'should issue continuation request after function call');
   assert.deepEqual(toolStarts[0]?.args, { scope: 'all' }, 'should parse function call arguments');
   assert.deepEqual(toolResults[0]?.result, { elements: [], count: 0 }, 'should forward function result');
-  const continuationMessage = (bodies[1].input as any[])[1];
-  assert.ok(
-    Array.isArray(continuationMessage.content),
-    'continuation message should include tool content blocks',
+  assert.equal(
+    (bodies[1] as any).previous_response_id,
+    'resp_initial',
+    'continuation should use previous_response_id',
   );
+  const continuationItem = (bodies[1].input as any[])[0];
+  assert.ok(
+    continuationItem && continuationItem.type === 'function_call_output',
+    'continuation should be a function_call_output item',
+  );
+  assert.equal(continuationItem.call_id, 'call_1', 'continuation should preserve call_id');
+  assert.ok(Array.isArray(continuationItem.output), 'tool output should be a content list');
   assert.equal(tokens.join(''), 'Done');
   assert.equal(doneCalled, true, 'onDone fires after second stream completes');
 }

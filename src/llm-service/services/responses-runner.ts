@@ -56,6 +56,7 @@ const defaultStreamFactory: StreamFactory = async (body, options) =>
 
 type PendingFunctionCall = {
   itemId: string;
+  callId?: string;
   name: string;
   arguments: string;
   parsedArgs?: unknown;
@@ -64,9 +65,9 @@ type PendingFunctionCall = {
 
 type ContinuationItem = {
   outputIndex: number;
+  callId: string;
   toolName: string;
-  blocks: FunctionCallResultBlock[];
-  rawResult: unknown;
+  output: string | FunctionCallResultBlock[];
 };
 
 const defaultFunctionCallHandler = (
@@ -88,9 +89,10 @@ export class ResponsesRunner {
     let currentInput = [...options.input] as ResponseInput;
     let aggregatedUsage: any | undefined;
     let lastResponseId: string | undefined;
+    let previousResponseId: string | undefined;
 
     while (true) {
-      const requestBody = this.buildRequestBody(currentInput, options);
+      const requestBody = this.buildRequestBody(currentInput, options, previousResponseId);
       const stream = await this.streamFactory(requestBody, { signal: options.signal });
       const { continuation, usage, responseId } = await this.consumeStream(stream, options);
       if (usage) {
@@ -103,7 +105,12 @@ export class ResponsesRunner {
         options.onDone({ usage: aggregatedUsage, responseId: lastResponseId });
         return;
       }
-      currentInput = [...currentInput, ...continuation];
+
+      if (!lastResponseId) {
+        throw new Error('Missing response id for continuation; cannot set previous_response_id.');
+      }
+      previousResponseId = lastResponseId;
+      currentInput = continuation;
     }
   }
 
@@ -149,8 +156,10 @@ export class ResponsesRunner {
             if ((event.item as any).type === 'function_call') {
               const itemId = (event.item as any).id;
               const name = (event.item as any).name ?? 'function';
+              const callId = (event.item as any).call_id;
               pendingFunctionCalls.set(itemId, {
                 itemId,
+                callId,
                 name,
                 arguments: '',
                 outputIndex: (event as any).output_index ?? 0,
@@ -162,6 +171,8 @@ export class ResponsesRunner {
               const itemId = (event.item as any).id;
               const call = pendingFunctionCalls.get(itemId);
               if (call) {
+                call.callId = call.callId ?? (event.item as any).call_id;
+                const callId = this.requireCallId(call);
                 const parsedArgs = call.parsedArgs ?? this.parseCallArguments(call);
                 try {
                   const result = await runFunctionCall(call.name, parsedArgs ?? {}, {
@@ -171,9 +182,9 @@ export class ResponsesRunner {
                   });
                   continuationItems.push({
                     outputIndex: call.outputIndex ?? 0,
+                    callId,
                     toolName: call.name,
-                    blocks: result.blocks || [],
-                    rawResult: result.result,
+                    output: this.toFunctionCallOutput(result),
                   });
                   options.onToolCallResult?.({
                     toolName: call.name,
@@ -181,7 +192,16 @@ export class ResponsesRunner {
                   });
                 } catch (error: any) {
                   const err = error instanceof Error ? error : new Error(String(error));
-                  throw err;
+                  continuationItems.push({
+                    outputIndex: call.outputIndex ?? 0,
+                    callId,
+                    toolName: call.name,
+                    output: this.toToolErrorOutput(call.name, err),
+                  });
+                  options.onToolCallResult?.({
+                    toolName: call.name,
+                    result: { success: false, error: err.message },
+                  });
                 } finally {
                   pendingFunctionCalls.delete(itemId);
                 }
@@ -218,11 +238,13 @@ export class ResponsesRunner {
     if (eventType === 'response.function_call_arguments.delta') {
       const call = pendingFunctionCalls.get(event.item_id);
       if (call) {
+        call.callId = call.callId ?? event.call_id;
         call.arguments += event.delta || '';
       }
     } else if (eventType === 'response.function_call_arguments.done') {
       const call = pendingFunctionCalls.get(event.item_id);
       if (call) {
+        call.callId = call.callId ?? event.call_id;
         call.arguments = event.arguments ?? call.arguments;
         const parsedArgs = this.parseCallArguments(call);
         call.parsedArgs = parsedArgs;
@@ -248,30 +270,60 @@ export class ResponsesRunner {
 
   private buildContinuationInput(items: ContinuationItem[]): ResponseInput {
     const sorted = items.sort((a, b) => a.outputIndex - b.outputIndex);
-    const content = sorted.flatMap((item) => {
-      const hasBlocks = Array.isArray(item.blocks) && item.blocks.length > 0;
-      if (hasBlocks) {
-        return [
-          { type: 'input_text', text: `Function ${item.toolName} result` },
-          ...item.blocks,
-        ];
-      }
-      return [
-        { type: 'input_text', text: `Function ${item.toolName} result (no content)` },
-        { type: 'input_text', text: JSON.stringify(item.rawResult ?? {}) },
-      ];
+    return sorted.map(
+      (item) =>
+        ({
+          type: 'function_call_output',
+          call_id: item.callId,
+          output: item.output as any,
+        }) as any,
+    ) as any;
+  }
+
+  private requireCallId(call: PendingFunctionCall): string {
+    if (call.callId && typeof call.callId === 'string') return call.callId;
+
+    const payload = {
+      metric: 'executor.missing_call_id',
+      tool: call.name,
+      itemId: call.itemId,
+      hasArgs: Boolean(call.arguments),
+    };
+    try {
+      console.error(JSON.stringify(payload));
+    } catch {
+      // ignore
+    }
+
+    throw new Error(
+      `Missing call_id for function_call itemId=${call.itemId} tool=${call.name}; cannot send function_call_output.`,
+    );
+  }
+
+  private toFunctionCallOutput(result: FunctionCallResult): string | FunctionCallResultBlock[] {
+    const blocks = Array.isArray(result.blocks) ? result.blocks : [];
+    if (blocks.length > 0) return blocks;
+    return JSON.stringify(result.result ?? {});
+  }
+
+  private toToolErrorOutput(toolName: string, error: Error): string {
+    const code = (error as any)?.code;
+    const retryable = typeof code === 'string' ? code.startsWith('SNAPSHOT_') || code === 'ROOM_NOT_READY' : false;
+    return JSON.stringify({
+      success: false,
+      tool: toolName,
+      error: { code: typeof code === 'string' ? code : 'TOOL_ERROR', message: error.message },
+      retryable,
+      guidance: retryable
+        ? 'If needed, ask the user to retry the action and call this tool again (prefer low resolution for snapshots).'
+        : 'Ask the user for missing context or choose an alternative tool; do not repeat failing calls without new information.',
     });
-    return [
-      {
-        role: 'user',
-        content: content as any,
-      } as any,
-    ];
   }
 
   private buildRequestBody(
     input: ResponseInput,
     options: ResponsesStreamOptions,
+    previousResponseId?: string,
   ): ResponseCreateParamsStreaming {
     const effort: ReasoningMode = options.reasoningMode || DEFAULT_REASONING_MODE;
     const baseBody: ResponseCreateParamsStreaming = {
@@ -286,22 +338,41 @@ export class ResponsesRunner {
         effort,
       },
     };
+    if (previousResponseId) {
+      (baseBody as any).previous_response_id = previousResponseId;
+    }
     if (options.promptCacheRetention) {
       (baseBody as any).prompt_cache_retention = options.promptCacheRetention;
     }
     if (process.env.DEBUG_RESPONSES_INPUT === 'true') {
       try {
-        const snapshot = input.map((msg) => ({
-          role: (msg as any).role,
-          content:
-            Array.isArray((msg as any).content) && (msg as any).content.length
-              ? (msg as any).content.map((c: any) =>
-                  c?.type === 'input_image'
-                    ? { type: c.type, image_url_len: String(c.image_url || '').length }
-                    : c
-                )
-              : (msg as any).content,
-        }));
+        const snapshot = input.map((item: any) => {
+          if (item?.type === 'function_call_output') {
+            return {
+              type: item.type,
+              call_id: item.call_id,
+              output:
+                Array.isArray(item.output) && item.output.length
+                  ? item.output.map((c: any) =>
+                      c?.type === 'input_image'
+                        ? { type: c.type, image_url_len: String(c.image_url || '').length }
+                        : c
+                    )
+                  : item.output,
+            };
+          }
+          return {
+            role: item?.role,
+            content:
+              Array.isArray(item?.content) && item.content.length
+                ? item.content.map((c: any) =>
+                    c?.type === 'input_image'
+                      ? { type: c.type, image_url_len: String(c.image_url || '').length }
+                      : c
+                  )
+                : item?.content,
+          };
+        });
         const snap = JSON.stringify(snapshot);
         if (snap.length <= 512) {
           (baseBody as any).metadata = {

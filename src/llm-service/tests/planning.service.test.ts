@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 process.env.OPENAI_RESPONSES_MODEL_PLAN = 'test-default-model';
+process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { planMessage, PlannerServiceError } = require('../services/planning.service');
@@ -25,7 +26,11 @@ async function testPlannerReturnsStructuredOutput() {
 
     assert.ok(planId, 'planId should be returned');
     assert.equal(modelUsed, 'test-model', 'planner model override should be respected');
-    assert.deepEqual(plan.tools, ['list_elements'], 'unknown tools should be filtered out');
+    assert.deepEqual(
+      plan.tools,
+      ['list_elements', 'get_view_snapshot'],
+      'unknown tools should be filtered out and view snapshot should be forced'
+    );
     assert.equal(plan.reasoningMode, 'medium', 'reasoning mode should be surfaced');
     assert.deepEqual(droppedTools, ['unknown_tool'], 'dropped tools should be reported');
   } finally {
@@ -65,8 +70,54 @@ async function testPlannerWrapsApiErrors() {
   }
 }
 
+async function testPlannerForcesViewSnapshotEvenIfPlannerReturnsEmptyTools() {
+  const originalParse = openai.responses.parse;
+  openai.responses.parse = async () => ({
+    output_parsed: {
+      summary: 'No tools needed',
+      tools: [],
+      confidence: 'high',
+      reasoningMode: 'none',
+    },
+  });
+
+  try {
+    const { plan } = await planMessage('Tell a joke', {
+      plannerModel: 'test-model',
+    });
+    assert.deepEqual(plan.tools, ['get_view_snapshot']);
+    assert.equal(plan.needsSnapshot, true);
+  } finally {
+    openai.responses.parse = originalParse;
+  }
+}
+
+async function testPlannerAddsSelectionSnapshotWhenUserAsksAboutSelection() {
+  const originalParse = openai.responses.parse;
+  openai.responses.parse = async () => ({
+    output_parsed: {
+      summary: 'Check what is selected',
+      tools: ['get_selection_snapshot', 'list_elements'],
+      confidence: 'high',
+      reasoningMode: 'none',
+    },
+  });
+
+  try {
+    const { plan } = await planMessage('Which node is currently selected?', {
+      plannerModel: 'test-model',
+    });
+    assert.deepEqual(plan.tools, ['get_selection_snapshot', 'list_elements', 'get_view_snapshot']);
+    assert.equal(plan.needsSnapshot, true);
+  } finally {
+    openai.responses.parse = originalParse;
+  }
+}
+
 async function runPlannerTests() {
   await testPlannerReturnsStructuredOutput();
+  await testPlannerForcesViewSnapshotEvenIfPlannerReturnsEmptyTools();
+  await testPlannerAddsSelectionSnapshotWhenUserAsksAboutSelection();
   await testPlannerMissingOutputThrows();
   await testPlannerWrapsApiErrors();
   console.log('✅ planner.service tests passed');

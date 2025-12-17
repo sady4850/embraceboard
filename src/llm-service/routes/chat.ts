@@ -95,12 +95,13 @@ chatRouter.post('/plan', validateRequest(PlanRequestSchema), async (req: Request
   } catch (error) {
     if (error instanceof PlannerServiceError) {
       logPlannerError(error, requestId);
+      const { code, publicMessage } = classifyPlannerError(error);
       return res.status(500).json({
         success: false,
-        code: 'PLANNER_API_ERROR',
-        error: 'Planner failed',
+        code,
+        error: publicMessage,
         requestId,
-        details: error.details || { message: error.message },
+        details: { message: error.message, ...(error.details || {}) },
       });
     }
     throw error;
@@ -142,6 +143,14 @@ function logPlannerError(error: PlannerServiceError, requestId: string) {
     requestId,
     message: error.message,
   });
+}
+
+function classifyPlannerError(error: PlannerServiceError): { code: string; publicMessage: string } {
+  const message = error.message || 'Planner failed';
+  if (/connection error/i.test(message)) {
+    return { code: 'PLANNER_CONNECTION_ERROR', publicMessage: message };
+  }
+  return { code: 'PLANNER_API_ERROR', publicMessage: message };
 }
 
 function logExecutorModel(model: string, requestId: string) {

@@ -54,8 +54,9 @@ export enum CreateMindmapErrorCode {
  */
 export const CREATE_MINDMAP_TOOL_DESCRIPTION =
   'Create a single mindmap on the canvas from Mermaid mindmap syntax. ' +
-  'CRITICAL: Call this tool EXACTLY ONCE per user request. When the tool returns success=true, the task is COMPLETE. ' +
-  'Do NOT call this tool multiple times. Do NOT retry after success. The mindmap appears immediately on the canvas. ' +
+  'CRITICAL: Call this tool EXACTLY ONCE per mindmap you want to create. ' +
+  'Only call it multiple times if the user explicitly asked for multiple mindmaps/outputs. ' +
+  'Do NOT retry after success. The mindmap appears immediately on the canvas. ' +
   'Supports indentation-based Mermaid mindmaps with optional ::icon(...) segments. Root required, children defined with "*", "**", "-" or indentation.';
 
 /**
