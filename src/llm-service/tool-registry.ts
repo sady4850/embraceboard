@@ -59,7 +59,7 @@ const TOOL_REGISTRY: Record<RegisteredToolName, RegisteredTool> = {
   [SNAPSHOT_TOOL_SELECTION]: {
     name: SNAPSHOT_TOOL_SELECTION,
     description:
-      'Return a transparent snapshot of the currently selected elements. Default to this when the user says "this one" or mentions highlighted/selected items; start with low and escalate to high only if text or details are unreadable.',
+      'Return a transparent snapshot of the currently selected elements. Use when the user references the selection (selected/highlighted items), e.g. “without the selected element” or “remove the selected node”; start with low and escalate to high only if text or details are unreadable.',
     requiresRoomContext: true,
     schema: GET_SELECTION_SNAPSHOT_JSON_SCHEMA as Record<string, unknown>,
   },

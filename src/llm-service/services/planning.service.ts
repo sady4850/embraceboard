@@ -6,6 +6,7 @@ import type { PlannerResponse } from '../types/planner';
 import { PlannerResponseSchema } from '../types/planner';
 import { planStore } from './plan-store';
 import { getAllToolNames, getToolMetadata, isValidTool } from '../tool-registry';
+import { SNAPSHOT_TOOL_VIEW } from '../contracts';
 
 const plannerPromptTemplate = readPlannerPrompt();
 
@@ -93,10 +94,11 @@ export async function planMessage(message: string, options?: PlanMessageOptions)
       tools: validTools,
     };
 
-    const { planId } = planStore.create(normalizedPlan);
+    const finalPlan = applyAlwaysIncludeViewSnapshot(normalizedPlan);
+    const { planId } = planStore.create(finalPlan);
     return {
       planId,
-      plan: normalizedPlan,
+      plan: finalPlan,
       modelUsed: model,
       rawTools,
       droppedTools,
@@ -152,4 +154,18 @@ function filterValidTools(tools: string[] | undefined): FilteredTools {
     },
     { validTools: [], droppedTools: [] },
   );
+}
+
+function applyAlwaysIncludeViewSnapshot(plan: PlannerResponse): PlannerResponse {
+  if (!isValidTool(SNAPSHOT_TOOL_VIEW)) return plan;
+
+  const tools = Array.isArray(plan.tools) ? plan.tools : [];
+  const nextTools = tools.includes(SNAPSHOT_TOOL_VIEW) ? tools : [...tools, SNAPSHOT_TOOL_VIEW];
+
+  return {
+    ...plan,
+    tools: nextTools,
+    needsSnapshot: true,
+    snapshotResolution: plan.snapshotResolution ?? 'low',
+  };
 }

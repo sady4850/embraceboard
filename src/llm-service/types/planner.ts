@@ -26,9 +26,9 @@ export const PlannerResponseSchema = z.object({
 export type PlannerResponse = z.infer<typeof PlannerResponseSchema>;
 
 // JSON schema for use with OpenAI Responses `response_format: { type: 'json_schema', json_schema: { ... } }`
-const fullPlannerSchema = zodToJsonSchema(PlannerResponseSchema, {
+const fullPlannerSchema = zodToJsonSchema(PlannerResponseSchema as any, {
   name: 'PlannerResponse',
-});
+}) as unknown;
 
 const extractPlannerDefinition = () => {
   if (
