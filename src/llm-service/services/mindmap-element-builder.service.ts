@@ -8,7 +8,6 @@ import { ExcalidrawElement } from '../contracts';
 import {
   ExcalidrawBaseBuilderService,
   IndexGenerator,
-  formatLabelWithIcon,
 } from './excalidraw-base-builder.service';
 import { MindmapLayoutResult } from './mindmap-layout.service';
 
@@ -28,8 +27,6 @@ export class MindmapElementBuilderService {
     const groupId = generateId();
 
     for (const node of layout.nodes) {
-      const labelText = formatLabelWithIcon(node.label, node.icon);
-
       const shapeElement = this.baseBuilder.createShapeElement(
         { ...node, shape: 'rectangle' },
         {
@@ -43,7 +40,7 @@ export class MindmapElementBuilderService {
 
       const textElement = this.baseBuilder.createLabelTextElement(
         { ...node, shape: 'rectangle' },
-        labelText,
+        node.label,
         {
           id: generateId(),
           index: indexGenerator.next(),

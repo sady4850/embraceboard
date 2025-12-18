@@ -15,8 +15,13 @@ import {
   CreateMindmapParamsSchema,
   CreateMindmapResponse,
   CreateMindmapErrorCode,
+  CREATE_KANBAN_TOOL,
+  CreateKanbanParamsSchema,
+  CreateKanbanResponse,
+  CreateKanbanErrorCode,
   SEARCH_DOCUMENTS_TOOL,
   SearchDocumentsParamsSchema,
+  ExcalidrawElement,
 } from '../contracts';
 import { elementFilterService } from './element-filter.service';
 import {
@@ -31,6 +36,9 @@ import { excalidrawElementBuilderService } from './excalidraw-element-builder.se
 import { mermaidMindmapParserService } from './mermaid-mindmap-parser.service';
 import { mindmapLayoutService } from './mindmap-layout.service';
 import { mindmapElementBuilderService } from './mindmap-element-builder.service';
+import { mermaidKanbanParserService } from './mermaid-kanban-parser.service';
+import { kanbanLayoutService } from './kanban-layout.service';
+import { kanbanElementBuilderService } from './kanban-element-builder.service';
 import { canvasBotClient } from './canvas-bot-client.service';
 import { search as ragSearch } from './rag.service';
 
@@ -222,6 +230,9 @@ export async function executeFunctionCall(
     case CREATE_MINDMAP_TOOL: {
       return handleCreateMindmap(args, context);
     }
+    case CREATE_KANBAN_TOOL: {
+      return handleCreateKanban(args, context);
+    }
     case SEARCH_DOCUMENTS_TOOL: {
       const params = SearchDocumentsParamsSchema.parse(args ?? {});
       if (!context.userId) {
@@ -273,44 +284,76 @@ export function mapSnapshotError(error: unknown): Error {
   return mapToolError(error);
 }
 
-async function handleCreateFlowchart(
-  args: unknown,
-  context: FunctionCallContext
+// --------------------------------------------------------------------------------
+// Generic Diagram Handler
+// --------------------------------------------------------------------------------
+
+interface DiagramHandlerConfig<TParams, TParseResult, TLayoutResult, TResponse extends { success: boolean; error?: any; elementIds: string[] }> {
+  toolName: string;
+  args: unknown;
+  context: FunctionCallContext;
+  paramsSchema: { parse: (args: unknown) => TParams };
+  errorCodes: {
+    INVALID_PARAMS: string;
+    BOT_NOT_CONNECTED: string;
+    PARSE_ERROR: string;
+    LAYOUT_ERROR: string;
+    BUILD_ERROR: string;
+    BROADCAST_ERROR: string;
+    INTERNAL_ERROR: string;
+  };
+  parse: (mermaid: string) => TParseResult;
+  logParse?: (result: TParseResult) => void;
+  layout: (parseResult: TParseResult, center: { x: number; y: number }) => TLayoutResult;
+  logLayout?: (result: TLayoutResult) => void;
+  build: (layout: TLayoutResult, existingIds: Set<string>, startAfterIndex: string | null) => ExcalidrawElement[];
+  buildResponse: (parseResult: TParseResult, layout: TLayoutResult, elementIds: string[]) => Omit<TResponse, 'success' | 'error' | 'elementIds'>;
+  buildSuccessMessage: (response: TResponse) => string;
+  getParseErrorGuidance: () => string;
+}
+
+async function handleCreateDiagram<
+  TParams extends { mermaid: string },
+  TParseResult,
+  TLayoutResult,
+  TResponse extends { success: boolean; error?: any; elementIds: string[]; nodeCount: number; edgeCount: number }
+>(
+  config: DiagramHandlerConfig<TParams, TParseResult, TLayoutResult, TResponse>
 ): Promise<FunctionCallResult> {
-  const roomId = ensureRoomId(context.roomId);
+  const roomId = ensureRoomId(config.context.roomId);
 
   try {
     // Validate parameters
-    let params;
+    let params: TParams;
     try {
-      params = CreateFlowchartParamsSchema.parse(args ?? {});
+      params = config.paramsSchema.parse(config.args);
     } catch (error: any) {
       throw new ToolExecutionError(
         `Invalid parameters: ${error.message}`,
-        CreateFlowchartErrorCode.INVALID_PARAMS
+        config.errorCodes.INVALID_PARAMS
       );
     }
 
-    console.log('[CreateFlowchart] Parsing Mermaid syntax', { mermaidLength: params.mermaid.length });
+    console.log(`[${config.toolName}] Parsing Mermaid syntax`, { mermaidLength: params.mermaid.length });
 
     // Check bot connection status
     const botStatus = canvasBotClient.getStatus(roomId);
     if (botStatus !== 'connected') {
       throw new ToolExecutionError(
         `Bot not connected to room (status: ${botStatus})`,
-        CreateFlowchartErrorCode.BOT_NOT_CONNECTED
+        config.errorCodes.BOT_NOT_CONNECTED
       );
     }
 
     // Parse Mermaid syntax
-    let ast;
+    let parseResult: TParseResult;
     try {
-      ast = mermaidParserService.parse(params.mermaid);
-      console.log('[CreateFlowchart] Parsed AST', { nodeCount: ast.nodes.size, edgeCount: ast.edges.length });
+      parseResult = config.parse(params.mermaid);
+      if (config.logParse) config.logParse(parseResult);
     } catch (error: any) {
       throw new ToolExecutionError(
         `Failed to parse Mermaid syntax: ${error.message}`,
-        CreateFlowchartErrorCode.PARSE_ERROR
+        config.errorCodes.PARSE_ERROR
       );
     }
 
@@ -318,20 +361,17 @@ async function handleCreateFlowchart(
     const viewport = sceneMirrorService.getViewport(roomId);
     const viewportCenter = viewport
       ? { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 }
-      : { x: 0, y: 0 }; // Default center if no viewport
+      : { x: 0, y: 0 };
 
-    // Layout flowchart
-    let layout;
+    // Layout
+    let layout: TLayoutResult;
     try {
-      layout = flowchartLayoutService.layout(ast, viewportCenter);
-      console.log('[CreateFlowchart] Layout complete', {
-        nodeCount: layout.nodes.length,
-        boundingBox: layout.boundingBox,
-      });
+      layout = config.layout(parseResult, viewportCenter);
+      if (config.logLayout) config.logLayout(layout);
     } catch (error: any) {
       throw new ToolExecutionError(
-        `Failed to layout flowchart: ${error.message}`,
-        CreateFlowchartErrorCode.LAYOUT_ERROR
+        `Failed to layout diagram: ${error.message}`,
+        config.errorCodes.LAYOUT_ERROR
       );
     }
 
@@ -345,70 +385,71 @@ async function handleCreateFlowchart(
     const existingIds = new Set(existingElements.map(e => e.id));
 
     // Build Excalidraw elements
-    let elements;
+    let elements: ExcalidrawElement[];
     try {
       const startAfterIndex =
         existingElements.length > 0
           ? ((existingElements[existingElements.length - 1] as unknown as { index?: string }).index ?? null)
           : null;
-      elements = excalidrawElementBuilderService.build(layout, existingIds, startAfterIndex);
-      console.log('[CreateFlowchart] Built elements', { elementCount: elements.length });
+      elements = config.build(layout, existingIds, startAfterIndex);
+      console.log(`[${config.toolName}] Built elements`, { elementCount: elements.length });
     } catch (error: any) {
       throw new ToolExecutionError(
         `Failed to build elements: ${error.message}`,
-        CreateFlowchartErrorCode.BUILD_ERROR
+        config.errorCodes.BUILD_ERROR
       );
     }
 
-    // Broadcast elements (merge with existing to create full scene update)
-    // Excalidraw expects SCENE_UPDATE to contain ALL elements, not just additions
+    // Broadcast elements
     try {
       const allElements = [...existingElements, ...elements];
       await canvasBotClient.broadcastElements(roomId, allElements);
-      console.log(`[CreateFlowchart] Broadcasting to room ${roomId}: ${elements.length} new elements, ${allElements.length} total elements`);
+      console.log(
+        `[${config.toolName}] Broadcasting to room ${roomId}: ${elements.length} new elements, ${allElements.length} total elements`
+      );
     } catch (error: any) {
       throw new ToolExecutionError(
         `Failed to broadcast elements: ${error.message}`,
-        CreateFlowchartErrorCode.BROADCAST_ERROR
+        config.errorCodes.BROADCAST_ERROR
       );
     }
 
-    // Return success response
-    const result: CreateFlowchartResponse = {
+    // Construct success response
+    const partialResponse = config.buildResponse(parseResult, layout, elements.map(e => e.id));
+    const result = {
       success: true,
       elementIds: elements.map(e => e.id),
-      nodeCount: ast.nodes.size,
-      edgeCount: ast.edges.length,
-    };
+      ...partialResponse,
+    } as TResponse;
 
     return {
       result,
       blocks: [
         {
           type: 'input_text',
-          text: `✅ TASK COMPLETE: Flowchart created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The flowchart is visible on the canvas. STOP - Do NOT call create_flowchart again. The user's request is fully satisfied.`,
+          text: config.buildSuccessMessage(result),
         },
       ],
     };
   } catch (error: any) {
     // Handle ToolExecutionError
     if (error instanceof ToolExecutionError) {
-      const errorResult: CreateFlowchartResponse = {
+      const errorResult = {
         success: false,
         elementIds: [],
         nodeCount: 0,
         edgeCount: 0,
         error: {
-          code: error.code || CreateFlowchartErrorCode.INTERNAL_ERROR,
+          code: error.code || config.errorCodes.INTERNAL_ERROR,
           message: error.message,
         },
-      };
+      } as unknown as TResponse;
 
-      // Add guidance for parse errors
-      const guidance = error.code === CreateFlowchartErrorCode.PARSE_ERROR
-        ? ' Fix the syntax and try again with simpler labels (avoid special characters, keep labels short).'
-        : '';
-      
+      const guidance =
+        error.code === config.errorCodes.PARSE_ERROR
+          ? config.getParseErrorGuidance()
+          : '';
+
       return {
         result: errorResult,
         blocks: [
@@ -420,146 +461,105 @@ async function handleCreateFlowchart(
       };
     }
 
-    // Handle unexpected errors
     throw error;
   }
+}
+
+async function handleCreateFlowchart(
+  args: unknown,
+  context: FunctionCallContext
+): Promise<FunctionCallResult> {
+  return handleCreateDiagram({
+    toolName: 'CreateFlowchart',
+    args,
+    context,
+    paramsSchema: CreateFlowchartParamsSchema,
+    errorCodes: CreateFlowchartErrorCode,
+    parse: (mermaid) => mermaidParserService.parse(mermaid),
+    logParse: (ast) =>
+      console.log('[CreateFlowchart] Parsed AST', { nodeCount: ast.nodes.size, edgeCount: ast.edges.length }),
+    layout: (ast, center) => flowchartLayoutService.layout(ast, center),
+    logLayout: (layout) =>
+      console.log('[CreateFlowchart] Layout complete', {
+        nodeCount: layout.nodes.length,
+        boundingBox: layout.boundingBox,
+      }),
+    build: (layout, existingIds, startAfterIndex) =>
+      excalidrawElementBuilderService.build(layout, existingIds, startAfterIndex),
+    buildResponse: (ast, layout) => ({
+      nodeCount: ast.nodes.size,
+      edgeCount: ast.edges.length,
+    }),
+    buildSuccessMessage: (result) =>
+      `✅ TASK COMPLETE: Flowchart created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The flowchart is visible on the canvas. STOP - Do NOT call create_flowchart again. The user's request is fully satisfied.`,
+    getParseErrorGuidance: () =>
+      ' Fix the syntax and try again with simpler labels (avoid special characters, keep labels short).',
+  });
 }
 
 async function handleCreateMindmap(
   args: unknown,
   context: FunctionCallContext
 ): Promise<FunctionCallResult> {
-  const roomId = ensureRoomId(context.roomId);
-
-  try {
-    let params;
-    try {
-      params = CreateMindmapParamsSchema.parse(args ?? {});
-    } catch (error: any) {
-      throw new ToolExecutionError(
-        `Invalid parameters: ${error.message}`,
-        CreateMindmapErrorCode.INVALID_PARAMS
-      );
-    }
-
-    console.log('[CreateMindmap] Parsing Mermaid syntax', { mermaidLength: params.mermaid.length });
-
-    const botStatus = canvasBotClient.getStatus(roomId);
-    if (botStatus !== 'connected') {
-      throw new ToolExecutionError(
-        `Bot not connected to room (status: ${botStatus})`,
-        CreateMindmapErrorCode.BOT_NOT_CONNECTED
-      );
-    }
-
-    let parseResult;
-    try {
-      parseResult = mermaidMindmapParserService.parse(params.mermaid);
-      console.log('[CreateMindmap] Parsed AST', { nodeCount: parseResult.nodeCount });
-    } catch (error: any) {
-      throw new ToolExecutionError(
-        `Failed to parse Mermaid syntax: ${error.message}`,
-        CreateMindmapErrorCode.PARSE_ERROR
-      );
-    }
-
-    const viewport = sceneMirrorService.getViewport(roomId);
-    const viewportCenter = viewport
-      ? { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 }
-      : { x: 0, y: 0 };
-
-    let layout;
-    try {
-      layout = mindmapLayoutService.layout(parseResult.root, viewportCenter);
+  return handleCreateDiagram({
+    toolName: 'CreateMindmap',
+    args,
+    context,
+    paramsSchema: CreateMindmapParamsSchema,
+    errorCodes: CreateMindmapErrorCode,
+    parse: (mermaid) => mermaidMindmapParserService.parse(mermaid),
+    logParse: (result) => console.log('[CreateMindmap] Parsed AST', { nodeCount: result.nodeCount }),
+    layout: (parseResult, center) => mindmapLayoutService.layout(parseResult.root, center),
+    logLayout: (layout) =>
       console.log('[CreateMindmap] Layout complete', {
         nodeCount: layout.nodes.length,
         boundingBox: layout.boundingBox,
-      });
-    } catch (error: any) {
-      throw new ToolExecutionError(
-        `Failed to layout mindmap: ${error.message}`,
-        CreateMindmapErrorCode.LAYOUT_ERROR
-      );
-    }
-
-    let existingElements;
-    try {
-      existingElements = sceneMirrorService.getElements(roomId);
-    } catch (error) {
-      throw mapSnapshotError(error);
-    }
-    const existingIds = new Set(existingElements.map(e => e.id));
-
-    let elements;
-    try {
-      const startAfterIndex =
-        existingElements.length > 0
-          ? ((existingElements[existingElements.length - 1] as unknown as { index?: string }).index ?? null)
-          : null;
-      elements = mindmapElementBuilderService.build(layout, existingIds, startAfterIndex);
-      console.log('[CreateMindmap] Built elements', { elementCount: elements.length });
-    } catch (error: any) {
-      throw new ToolExecutionError(
-        `Failed to build elements: ${error.message}`,
-        CreateMindmapErrorCode.BUILD_ERROR
-      );
-    }
-
-    try {
-      const allElements = [...existingElements, ...elements];
-      await canvasBotClient.broadcastElements(roomId, allElements);
-      console.log(`[CreateMindmap] Broadcasting to room ${roomId}: ${elements.length} new elements, ${allElements.length} total elements`);
-    } catch (error: any) {
-      throw new ToolExecutionError(
-        `Failed to broadcast elements: ${error.message}`,
-        CreateMindmapErrorCode.BROADCAST_ERROR
-      );
-    }
-
-    const result: CreateMindmapResponse = {
-      success: true,
-      elementIds: elements.map(e => e.id),
+      }),
+    build: (layout, existingIds, startAfterIndex) =>
+      mindmapElementBuilderService.build(layout, existingIds, startAfterIndex),
+    buildResponse: (parseResult, layout) => ({
       nodeCount: layout.nodes.length,
       edgeCount: layout.edges.length,
-    };
+    }),
+    buildSuccessMessage: (result) =>
+      `✅ TASK COMPLETE: Mindmap created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The mindmap is visible on the canvas. If the user explicitly requested multiple mindmaps, you may call create_mindmap again for the next one; otherwise STOP - Do NOT call create_mindmap again.`,
+    getParseErrorGuidance: () =>
+      ' Fix the syntax and try again (ensure "mindmap" is the first line, single root, no skipped levels).',
+  });
+}
 
-    return {
-      result,
-      blocks: [
-        {
-          type: 'input_text',
-          text: `✅ Mindmap created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The mindmap is visible on the canvas. If the user requested multiple mindmaps, you may call create_mindmap again for the next one; otherwise, proceed to answer/confirm completion.`,
-        },
-      ],
-    };
-  } catch (error: any) {
-    if (error instanceof ToolExecutionError) {
-      const errorResult: CreateMindmapResponse = {
-        success: false,
-        elementIds: [],
-        nodeCount: 0,
-        edgeCount: 0,
-        error: {
-          code: error.code || CreateMindmapErrorCode.INTERNAL_ERROR,
-          message: error.message,
-        },
-      };
-
-      const guidance = error.code === CreateMindmapErrorCode.PARSE_ERROR
-        ? ' Fix the syntax and try again (ensure "mindmap" is the first line, single root, no skipped levels).'
-        : '';
-
-      return {
-        result: errorResult,
-        blocks: [
-          {
-            type: 'input_text',
-            text: `FAILED: ${error.message}${guidance}`,
-          },
-        ],
-      };
-    }
-
-    throw error;
-  }
+async function handleCreateKanban(
+  args: unknown,
+  context: FunctionCallContext
+): Promise<FunctionCallResult> {
+  return handleCreateDiagram({
+    toolName: 'CreateKanban',
+    args,
+    context,
+    paramsSchema: CreateKanbanParamsSchema,
+    errorCodes: CreateKanbanErrorCode,
+    parse: (mermaid) => mermaidKanbanParserService.parse(mermaid),
+    logParse: (result) =>
+      console.log('[CreateKanban] Parsed board', {
+        columnCount: result.columnCount,
+        cardCount: result.cardCount,
+      }),
+    layout: (result, center) => kanbanLayoutService.layout(result.board, center),
+    logLayout: (layout) =>
+      console.log('[CreateKanban] Layout complete', {
+        columnCount: layout.columns.length,
+        cardCount: layout.cards.length,
+        boundingBox: layout.boundingBox,
+      }),
+    build: (layout, existingIds, startAfterIndex) =>
+      kanbanElementBuilderService.build(layout, existingIds, startAfterIndex),
+    buildResponse: (parseResult) => ({
+      nodeCount: parseResult.columnCount + parseResult.cardCount,
+      edgeCount: 0,
+    }),
+    buildSuccessMessage: (result) =>
+      `✅ TASK COMPLETE: Kanban board created successfully. Result: success=true, nodes=${result.nodeCount}, edges=${result.edgeCount}, elements=${result.elementIds.length}. The board is visible on the canvas. If the user explicitly requested multiple boards, you may call create_kanban again for the next one; otherwise STOP - Do NOT call create_kanban again.`,
+    getParseErrorGuidance: () =>
+      ' Fix the syntax and try again (ensure "kanban" is the first line, use "section <title>" for columns, and list cards on the following lines under each section).',
+  });
 }

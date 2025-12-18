@@ -6,7 +6,6 @@
 
 import dagre from 'dagre';
 import { FlowchartAST } from './mermaid-parser.service';
-import { formatLabelWithIcon, normalizeIcon } from './excalidraw-base-builder.service';
 
 export interface LayoutNode {
   id: string;
@@ -16,7 +15,6 @@ export interface LayoutNode {
   height: number;
   label: string;
   shape: string;
-  icon?: string;
 }
 
 export interface LayoutEdge {
@@ -67,7 +65,7 @@ export class FlowchartLayoutService {
 
     // Add nodes with estimated sizes
     for (const [nodeId, node] of ast.nodes.entries()) {
-      const size = this.estimateNodeSize(node.label, node.shape, node.icon);
+      const size = this.estimateNodeSize(node.label, node.shape);
       g.setNode(nodeId, {
         width: size.width,
         height: size.height,
@@ -100,7 +98,6 @@ export class FlowchartLayoutService {
         height: dagreNode.height,
         label: astNode.label,
         shape: astNode.shape,
-        icon: astNode.icon,
       });
     }
 
@@ -226,21 +223,23 @@ export class FlowchartLayoutService {
   /**
    * Estimate node size based on label length and shape type
    */
-  private estimateNodeSize(label: string, shape: string, icon?: string): { width: number; height: number } {
+  private estimateNodeSize(label: string, shape: string): { width: number; height: number } {
     const charWidth = 10;
     const padding = 40;
     const minWidth = 80;
     const minHeight = 40;
 
-    const effectiveText = formatLabelWithIcon(label, normalizeIcon(icon));
+    const effectiveText = label;
 
     let width = Math.max(minWidth, effectiveText.length * charWidth + padding);
     let height = minHeight;
 
     // Diamonds need more space for text
     if (shape === 'diamond') {
-      width = Math.max(width * 1.4, 100);
-      height = Math.max(height * 1.4, 60);
+      // Excalidraw enforces text-fit for bound text inside diamonds and can resize/reflow
+      // on edit. Overestimate diamond size so entering edit mode doesn't cause large shifts.
+      width = Math.max(width * 1.9, 140);
+      height = Math.max(height * 1.7, 90);
     }
 
     // Circles should be square

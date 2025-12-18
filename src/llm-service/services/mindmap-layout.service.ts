@@ -8,8 +8,6 @@ import { MindmapNode } from './mermaid-mindmap-parser.service';
 import {
   BaseLayoutEdge,
   BaseLayoutNode,
-  formatLabelWithIcon,
-  normalizeIcon,
 } from './excalidraw-base-builder.service';
 
 export interface MindmapLayoutResult {
@@ -100,7 +98,7 @@ export class MindmapLayoutService {
   }
 
   private computeSizes(node: MindmapNode, sizes: Map<string, { width: number; height: number }>): void {
-    const size = this.estimateNodeSize(node.label, normalizeIcon(node.icon));
+    const size = this.estimateNodeSize(node.label, node.icon);
     sizes.set(node.id, size);
     for (const child of node.children) {
       this.computeSizes(child, sizes);
@@ -142,8 +140,6 @@ export class MindmapLayoutService {
   ): void {
     const size = sizes.get(node.id)!;
 
-    const resolvedIcon = normalizeIcon(node.icon);
-
     nodes.push({
       id: node.id,
       x,
@@ -153,7 +149,7 @@ export class MindmapLayoutService {
       label: node.label,
       shape: 'rectangle',
       level: node.level,
-      icon: resolvedIcon,
+      icon: node.icon,
     });
 
     if (node.children.length === 0) {
@@ -197,7 +193,7 @@ export class MindmapLayoutService {
     const minWidth = 80;
     const minHeight = 40;
 
-    const effectiveText = formatLabelWithIcon(label, icon);
+    const effectiveText = label;
     const width = Math.max(minWidth, effectiveText.length * charWidth + padding);
     const height = minHeight;
 

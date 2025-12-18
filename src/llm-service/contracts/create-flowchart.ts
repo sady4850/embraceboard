@@ -54,8 +54,11 @@ export enum CreateFlowchartErrorCode {
  */
 export const CREATE_FLOWCHART_TOOL_DESCRIPTION =
   'Create a single flowchart on the canvas from Mermaid syntax. ' +
-  'CRITICAL: Call this tool EXACTLY ONCE per user request. When the tool returns success=true, the task is COMPLETE. ' +
-  'Do NOT call this tool multiple times. Do NOT retry after success. The flowchart appears immediately on the canvas. ' +
+  'CRITICAL: Call this tool EXACTLY ONCE per flowchart you want to create. ' +
+  'Only call it multiple times if the user explicitly asked for multiple flowcharts/outputs. ' +
+  'Do NOT retry after success. The flowchart appears immediately on the canvas. ' +
+  'By default, prefix key node labels with simple, relevant emoji to improve scanability (e.g., "▶️ Start", "❓ Decision?", "✅ Done"), unless the user asked for no emoji. ' +
+  'Use emoji directly in labels; do NOT use "::icon(...)" (it will be ignored). ' +
   'Supports flowchart directions (TD, LR, BT, RL), shapes (rectangles, diamonds, ellipses, circles, stadiums), ' +
   'and labeled edges. Elements are automatically laid out and centered at the current viewport.';
 
@@ -82,13 +85,13 @@ SYNTAX RULES:
 EXAMPLES:
 Valid simple flowchart:
 flowchart TD
-  A[Start] --> B[End]
+  A[▶️ Start] --> B[✅ Done]
 
 Valid with decision:
 flowchart TD
-  A[Start] --> B{Decision?}
-  B -->|Yes| C[Action]
-  B -->|No| D[End]
+  A[▶️ Start] --> B{❓ Decision?}
+  B -->|Yes| C[🛠️ Action]
+  B -->|No| D[✅ Done]
 
 Valid with different shapes:
 flowchart LR
@@ -100,13 +103,15 @@ REQUIREMENTS:
 - First line must be flowchart/graph declaration with direction
 - At least one node required
 - All edge references must point to defined nodes
-- Keep labels concise and avoid special characters`,
+- Keep labels concise and avoid special characters
+- Emoji: by default, use a few simple emoji prefixes for key nodes; keep them consistent and avoid overuse
+- Icons: use emoji directly in text; "::icon(...)" is ignored`,
       minLength: 1,
-      // Pattern validates first line starts with valid flowchart declaration
-      pattern: '^(flowchart|graph)\\s+(TD|LR|BT|RL)',
+      // Allow leading blank lines, Mermaid comments (%% ...), and code fences (``` ...) before the flowchart declaration.
+      pattern:
+        '^(?:\\s*(?:(?:%%.*)|(?:```.*))?\\s*\\n)*\\s*(?:[Ff]lowchart|[Gg]raph)\\s+(?:[Tt][Dd]|[Ll][Rr]|[Bb][Tt]|[Rr][Ll])',
     },
   },
   required: ['mermaid'],
   additionalProperties: false,
 } as const;
-

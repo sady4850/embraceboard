@@ -14,6 +14,9 @@ import {
   CREATE_MINDMAP_TOOL,
   CREATE_MINDMAP_JSON_SCHEMA,
   CREATE_MINDMAP_TOOL_DESCRIPTION,
+  CREATE_KANBAN_TOOL,
+  CREATE_KANBAN_JSON_SCHEMA,
+  CREATE_KANBAN_TOOL_DESCRIPTION,
   SEARCH_DOCUMENTS_TOOL,
   SEARCH_DOCUMENTS_JSON_SCHEMA,
   SEARCH_DOCUMENTS_TOOL_DESCRIPTION,
@@ -26,6 +29,7 @@ export type RegisteredToolName =
   | typeof SNAPSHOT_TOOL_SELECTION
   | typeof CREATE_FLOWCHART_TOOL
   | typeof CREATE_MINDMAP_TOOL
+  | typeof CREATE_KANBAN_TOOL
   | typeof SEARCH_DOCUMENTS_TOOL;
 
 export interface RegisteredTool {
@@ -74,6 +78,12 @@ const TOOL_REGISTRY: Record<RegisteredToolName, RegisteredTool> = {
     description: CREATE_MINDMAP_TOOL_DESCRIPTION,
     requiresRoomContext: true,
     schema: CREATE_MINDMAP_JSON_SCHEMA as Record<string, unknown>,
+  },
+  [CREATE_KANBAN_TOOL]: {
+    name: CREATE_KANBAN_TOOL,
+    description: CREATE_KANBAN_TOOL_DESCRIPTION,
+    requiresRoomContext: true,
+    schema: CREATE_KANBAN_JSON_SCHEMA as Record<string, unknown>,
   },
   [SEARCH_DOCUMENTS_TOOL]: {
     name: SEARCH_DOCUMENTS_TOOL,
