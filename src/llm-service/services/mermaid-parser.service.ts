@@ -5,6 +5,8 @@
  * Supports basic flowchart syntax: directions, shapes, and edges.
  */
 
+import { extractIcon, isIgnorableMermaidLine } from './mermaid-utils';
+
 export interface FlowchartAST {
   direction: 'TD' | 'LR' | 'BT' | 'RL';
   nodes: Map<
@@ -66,7 +68,7 @@ export class MermaidParserService {
     const lines = normalized
       .split('\n')
       .map(line => line.trim())
-      .filter(line => line.length > 0 && !line.startsWith('%%')); // Remove empty lines and comments
+      .filter(line => !isIgnorableMermaidLine(line)); // Remove empty lines, comments, and code fences
 
     if (lines.length === 0) {
       throw new ParseError('Empty flowchart');
@@ -299,7 +301,7 @@ export class MermaidParserService {
       label = id;
     }
 
-    const { label: cleanLabel, icon } = this.extractIcon(label);
+    const { label: cleanLabel, icon } = extractIcon(label);
 
     return { id, label: cleanLabel, shape, icon };
   }
@@ -355,19 +357,6 @@ export class MermaidParserService {
     }
 
     nodes.set(id, { id, label, shape, icon });
-  }
-
-  /**
-   * Extract "::icon(...)" suffix from a label, returning clean label + icon.
-   */
-  private extractIcon(label: string): { label: string; icon?: string } {
-    const iconMatch = label.match(/::icon\(([^)]+)\)/i);
-    if (!iconMatch || iconMatch.index === undefined) {
-      return { label };
-    }
-    const icon = iconMatch[1].trim();
-    const cleanLabel = (label.slice(0, iconMatch.index) + label.slice(iconMatch.index + iconMatch[0].length)).trim();
-    return { label: cleanLabel, icon: icon || undefined };
   }
 }
 

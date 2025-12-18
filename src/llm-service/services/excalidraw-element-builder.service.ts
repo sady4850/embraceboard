@@ -9,7 +9,6 @@ import { LayoutNode, LayoutEdge, LayoutResult } from './flowchart-layout.service
 import {
   ExcalidrawBaseBuilderService,
   IndexGenerator,
-  formatLabelWithIcon,
 } from './excalidraw-base-builder.service';
 
 export class ExcalidrawElementBuilderService {
@@ -48,7 +47,7 @@ export class ExcalidrawElementBuilderService {
       // Create bound text element for label
       const textElement = this.baseBuilder.createLabelTextElement(
         node,
-        formatLabelWithIcon(node.label, node.icon),
+        node.label,
         {
           id: generateId(),
           index: indexGenerator.next(),

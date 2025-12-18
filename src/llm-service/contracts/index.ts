@@ -19,5 +19,8 @@ export * from './create-flowchart';
 // Create mindmap tool
 export * from './create-mindmap';
 
+// Create kanban tool
+export * from './create-kanban';
+
 // RAG search tool
 export * from './rag-tools';

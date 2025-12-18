@@ -57,7 +57,9 @@ export const CREATE_MINDMAP_TOOL_DESCRIPTION =
   'CRITICAL: Call this tool EXACTLY ONCE per mindmap you want to create. ' +
   'Only call it multiple times if the user explicitly asked for multiple mindmaps/outputs. ' +
   'Do NOT retry after success. The mindmap appears immediately on the canvas. ' +
-  'Supports indentation-based Mermaid mindmaps with optional ::icon(...) segments. Root required, children defined with "*", "**", "-" or indentation.';
+  'By default, use simple, relevant emoji for main branches to improve scanability (e.g., "💡 Ideas", "📁 Projects"), unless the user asked for no emoji. ' +
+  'Use emoji directly in labels; do NOT use "::icon(...)" (it will be ignored). ' +
+  'Supports indentation-based Mermaid mindmaps. Root required, children defined with "*", "**", "-" or indentation.';
 
 /**
  * JSON Schema for tool registration
@@ -78,15 +80,17 @@ SYNTAX RULES:
 
 EXAMPLE:
 mindmap
-  Root
-    Child One
-    Child Two
-      Grandchild ::icon(fa fa-star)
+  🌱 Root
+    💡 Child One
+    📁 Child Two
+      ⭐ Grandchild
 
 REQUIREMENTS:
 - At least one node under the mindmap declaration
 - No skipping levels (cannot jump from level 1 to level 3 without a level 2 parent)
-- Labels must be non-empty after removing markers/icons`,
+- Labels must be non-empty after removing markers/icons
+- Emoji: by default, use a few simple emoji on key branches; keep them consistent and avoid overuse
+- Icons: use emoji directly in text; "::icon(...)" is ignored`,
       minLength: 1,
       // Allow optional leading blank lines and Mermaid comments (%% ...) before the mindmap declaration.
       // Note: JSON Schema patterns don't support flags; use a character class for case-insensitive "mindmap".

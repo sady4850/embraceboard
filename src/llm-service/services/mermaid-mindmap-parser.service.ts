@@ -4,6 +4,8 @@
  * Parses Mermaid mindmap syntax into a tree representation.
  */
 
+import { extractIcon, isIgnorableMermaidLine, normalizeMermaidLines } from './mermaid-utils';
+
 export interface MindmapNode {
   id: string;
   label: string;
@@ -21,33 +23,7 @@ export class MindmapParseError extends Error {
 
 export class MermaidMindmapParserService {
   parse(mermaid: string): { root: MindmapNode; nodeCount: number } {
-    const lines = mermaid
-      .split('\n')
-      .map(line => line.replace(/\r$/, ''))
-      .map(line => line.replace(/\t/g, '  ')); // normalize tabs to two spaces
-
-    const isIgnorable = (raw: string): boolean => {
-      const t = raw.trim();
-      if (t.length === 0) return true;
-      // Mermaid comment lines
-      if (t.startsWith('%%')) return true;
-      // LLMs sometimes wrap Mermaid in code fences; ignore them.
-      if (t.startsWith('```')) return true;
-      return false;
-    };
-
-    const meaningfulLines = lines
-      .map(line => line.trim())
-      .filter(line => line.length > 0 && !line.startsWith('%%') && !line.startsWith('```'));
-
-    if (meaningfulLines.length === 0) {
-      throw new MindmapParseError('Mindmap definition is empty');
-    }
-
-    const firstLineIndex = lines.findIndex(line => {
-      const trimmed = line.trim();
-      return !isIgnorable(trimmed);
-    });
+    const { lines, firstMeaningfulLineIndex: firstLineIndex } = normalizeMermaidLines(mermaid);
 
     if (firstLineIndex === -1) {
       throw new MindmapParseError('Mindmap definition is empty');
@@ -67,7 +43,7 @@ export class MermaidMindmapParserService {
     for (let i = firstLineIndex + 1; i < lines.length; i++) {
       const rawLine = lines[i];
       const trimmed = rawLine.trim();
-      if (isIgnorable(trimmed)) continue;
+      if (isIgnorableMermaidLine(trimmed)) continue;
 
       const { level, label, icon, resolvedBaseIndent } = this.parseContentLine(rawLine, i + 1, baseIndent);
       if (resolvedBaseIndent !== null && baseIndent === null) {
@@ -160,13 +136,8 @@ export class MermaidMindmapParserService {
       throw new MindmapParseError(`Invalid level at line ${lineNumber}.`);
     }
 
-    // Extract icon segment if present (e.g., "::icon(fa fa-book)")
-    let icon: string | undefined;
-    const iconMatch = content.match(/::icon\(([^)]+)\)/i);
-    if (iconMatch && iconMatch.index !== undefined) {
-      icon = iconMatch[1].trim();
-      content = (content.slice(0, iconMatch.index) + content.slice(iconMatch.index + iconMatch[0].length)).trim();
-    }
+    const { label: withoutIcon, icon } = extractIcon(content);
+    content = withoutIcon;
 
     const label = content.trim();
     if (!label) {

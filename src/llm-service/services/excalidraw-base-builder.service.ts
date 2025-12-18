@@ -20,6 +20,20 @@ export const FONT_FAMILY = {
 } as const;
 
 const ICON_EMOJI_MAP: Record<string, string> = {
+  // Common generic icon tokens (LLMs may omit "fa-" prefix)
+  play: '▶️',
+  email: '✉️',
+  mail: '✉️',
+  send: '📤',
+  question: '❓',
+  help: '❓',
+  alert: '⚠️',
+  reload: '🔄',
+  close: '❌',
+  'user-plus': '👤➕',
+  'mail-check': '✅✉️',
+  'check-mail': '✅✉️',
+
   'fa-code': '💻',
   'fa-laptop': '💻',
   'fa-computer': '💻',
@@ -34,10 +48,25 @@ const ICON_EMOJI_MAP: Record<string, string> = {
   'fa-star': '⭐',
   'fa-check': '✅',
   'fa-check-circle': '✅',
+  'fa-envelope': '✉️',
+  'fa-envelope-open': '✉️',
+  'fa-paper-plane': '📤',
+  'fa-paper-plane-top': '📤',
+  'fa-circle-question': '❓',
+  'fa-question-circle': '❓',
+  'fa-play': '▶️',
+  'fa-play-circle': '▶️',
+  'fa-user-plus': '👤➕',
+  'fa-rotate-right': '🔄',
+  'fa-rotate': '🔄',
+  'fa-arrows-rotate': '🔄',
+  'fa-arrow-rotate-right': '🔄',
+  'fa-triangle-exclamation': '⚠️',
+  'fa-circle-xmark': '❌',
+  'fa-xmark-circle': '❌',
   'fa-xmark': '❌',
   'fa-times': '❌',
   'fa-exclamation': '⚠️',
-  'fa-triangle-exclamation': '⚠️',
   'fa-info': 'ℹ️',
   'fa-lightbulb': '💡',
   'fa-book': '📘',
@@ -46,7 +75,12 @@ const ICON_EMOJI_MAP: Record<string, string> = {
   'fa-cloud': '☁️',
   'fa-rocket': '🚀',
   'fa-folder': '📁',
+  'fa-folder-open': '📂',
   'fa-gear': '⚙️',
+  'fa-globe': '🌐',
+  'fa-users': '👥',
+  'fa-linkedin': 'in',
+  'fa-heartbeat': '❤️',
   // Travel / checklist commons
   'fa-passport': '🛂',
   'fa-ticket': '🎫',
@@ -174,6 +208,8 @@ interface CreateTextOptions {
   groupId: string;
   fontSize: number;
   lineHeight: number;
+  textAlign?: 'left' | 'center' | 'right';
+  verticalAlign?: 'top' | 'middle' | 'bottom';
   boundToId?: string;
   x?: number;
   y?: number;
@@ -268,8 +304,13 @@ export class ExcalidrawBaseBuilderService {
     text: string,
     options: CreateTextOptions
   ): ExcalidrawElement {
-    const { id, index, groupId, fontSize, lineHeight, boundToId } = options;
-    const resolvedWidth = options.width ?? Math.min(node.width - 10, text.length * (fontSize * 0.6));
+    const { id, index, groupId, fontSize, lineHeight, boundToId, textAlign, verticalAlign } = options;
+    // For bound text, prefer a box width close to the container width so Excalidraw doesn't
+    // aggressively reflow/reposition (and resize containers) when entering edit mode.
+    const defaultWidth = boundToId
+      ? Math.max(20, node.width - 20)
+      : Math.min(node.width - 10, text.length * (fontSize * 0.6));
+    const resolvedWidth = options.width ?? defaultWidth;
     const resolvedHeight = options.height ?? fontSize * lineHeight;
     const resolvedX = options.x ?? node.x - resolvedWidth / 2;
     const resolvedY = options.y ?? node.y - resolvedHeight / 2;
@@ -291,8 +332,8 @@ export class ExcalidrawBaseBuilderService {
       originalText: text,
       fontSize,
       fontFamily: FONT_FAMILY.HAND_DRAWN,
-      textAlign: 'center',
-      verticalAlign: 'middle',
+      textAlign: textAlign ?? 'center',
+      verticalAlign: verticalAlign ?? 'middle',
       lineHeight,
       strokeColor: '#1e1e1e',
       backgroundColor: 'transparent',
