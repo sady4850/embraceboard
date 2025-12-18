@@ -15,7 +15,6 @@ export interface LayoutNode {
   height: number;
   label: string;
   shape: string;
-  icon?: string;
 }
 
 export interface LayoutEdge {
@@ -66,7 +65,7 @@ export class FlowchartLayoutService {
 
     // Add nodes with estimated sizes
     for (const [nodeId, node] of ast.nodes.entries()) {
-      const size = this.estimateNodeSize(node.label, node.shape, node.icon);
+      const size = this.estimateNodeSize(node.label, node.shape);
       g.setNode(nodeId, {
         width: size.width,
         height: size.height,
@@ -99,7 +98,6 @@ export class FlowchartLayoutService {
         height: dagreNode.height,
         label: astNode.label,
         shape: astNode.shape,
-        icon: astNode.icon,
       });
     }
 
@@ -225,7 +223,7 @@ export class FlowchartLayoutService {
   /**
    * Estimate node size based on label length and shape type
    */
-  private estimateNodeSize(label: string, shape: string, _icon?: string): { width: number; height: number } {
+  private estimateNodeSize(label: string, shape: string): { width: number; height: number } {
     const charWidth = 10;
     const padding = 40;
     const minWidth = 80;
