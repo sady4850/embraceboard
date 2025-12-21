@@ -7,6 +7,7 @@
 import { nanoid } from 'nanoid';
 import { generateKeyBetween } from 'fractional-indexing';
 import { ExcalidrawElement } from '../contracts';
+import { getCharWidthFactor, getTextLineMetrics } from './mermaid-utils';
 
 /**
  * Font family constants for Excalidraw
@@ -305,13 +306,15 @@ export class ExcalidrawBaseBuilderService {
     options: CreateTextOptions
   ): ExcalidrawElement {
     const { id, index, groupId, fontSize, lineHeight, boundToId, textAlign, verticalAlign } = options;
+    const { maxLineLength, lineCount } = getTextLineMetrics(text);
+    const charWidthFactor = getCharWidthFactor(text, 0.6, 0.7);
     // For bound text, prefer a box width close to the container width so Excalidraw doesn't
     // aggressively reflow/reposition (and resize containers) when entering edit mode.
     const defaultWidth = boundToId
       ? Math.max(20, node.width - 20)
-      : Math.min(node.width - 10, text.length * (fontSize * 0.6));
+      : Math.min(node.width - 10, maxLineLength * (fontSize * charWidthFactor));
     const resolvedWidth = options.width ?? defaultWidth;
-    const resolvedHeight = options.height ?? fontSize * lineHeight;
+    const resolvedHeight = options.height ?? fontSize * lineHeight * lineCount;
     const resolvedX = options.x ?? node.x - resolvedWidth / 2;
     const resolvedY = options.y ?? node.y - resolvedHeight / 2;
 
@@ -439,8 +442,10 @@ export class ExcalidrawBaseBuilderService {
 
     const { id, index, groupId, fontSize, lineHeight } = options;
     const text = edge.label.text;
-    const textWidth = Math.max(text.length * (fontSize * 0.6), 40);
-    const textHeight = fontSize * lineHeight;
+    const { maxLineLength, lineCount } = getTextLineMetrics(text);
+    const charWidthFactor = getCharWidthFactor(text, 0.6, 0.7);
+    const textWidth = Math.max(maxLineLength * (fontSize * charWidthFactor), 40);
+    const textHeight = fontSize * lineHeight * lineCount;
 
     // Calculate approximate midpoint of arrow for initial position
     // Excalidraw will reposition this when the text is bound to the arrow

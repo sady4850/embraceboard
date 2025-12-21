@@ -6,6 +6,7 @@
 
 import dagre from 'dagre';
 import { FlowchartAST } from './mermaid-parser.service';
+import { estimateTextWidth, getTextLineMetrics } from './mermaid-utils';
 
 export interface LayoutNode {
   id: string;
@@ -224,15 +225,16 @@ export class FlowchartLayoutService {
    * Estimate node size based on label length and shape type
    */
   private estimateNodeSize(label: string, shape: string): { width: number; height: number } {
-    const charWidth = 10;
-    const padding = 40;
+    const { lineCount } = getTextLineMetrics(label);
+    const horizontalPadding = 40;
+    const verticalPadding = 30;
     const minWidth = 80;
     const minHeight = 40;
-
-    const effectiveText = label;
-
-    let width = Math.max(minWidth, effectiveText.length * charWidth + padding);
-    let height = minHeight;
+    const fontSize = 20;
+    const lineHeight = fontSize * 1.25;
+    const textHeight = lineCount * lineHeight;
+    let width = Math.max(minWidth, estimateTextWidth(label, fontSize) + horizontalPadding);
+    let height = Math.max(minHeight, textHeight + verticalPadding);
 
     // Diamonds need more space for text
     if (shape === 'diamond') {

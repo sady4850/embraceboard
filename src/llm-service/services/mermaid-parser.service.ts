@@ -5,7 +5,7 @@
  * Supports basic flowchart syntax: directions, shapes, and edges.
  */
 
-import { extractIcon, isIgnorableMermaidLine } from './mermaid-utils';
+import { extractIcon, isIgnorableMermaidLine, normalizeMermaidLabel } from './mermaid-utils';
 
 export interface FlowchartAST {
   direction: 'TD' | 'LR' | 'BT' | 'RL';
@@ -192,7 +192,8 @@ export class MermaidParserService {
     const fromShape = match[2];
     // If there is a label, it's at index 3, and destination is at 4.
     // If no label, destination is at 3 (and index 4 is destination shape).
-    const label = hasLabel ? match[3].trim() : undefined;
+    const rawLabel = hasLabel ? match[3].trim() : undefined;
+    const label = rawLabel ? normalizeMermaidLabel(rawLabel) : undefined;
     const toId = hasLabel ? match[4] : match[3];
     const toShape = hasLabel ? match[5] : match[4];
     
@@ -287,11 +288,7 @@ export class MermaidParserService {
       throw new ParseError(`Invalid shape syntax: ${shapeSyntax}`);
     }
 
-    // Strip surrounding quotes if present (Mermaid uses "text" for labels with special chars)
-    if ((label.startsWith('"') && label.endsWith('"')) || 
-        (label.startsWith("'") && label.endsWith("'"))) {
-      label = label.slice(1, -1);
-    }
+    label = normalizeMermaidLabel(label);
 
     // If label is empty, fall back to node ID (matches Mermaid behavior)
     if (label === '') {

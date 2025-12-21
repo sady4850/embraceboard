@@ -7,6 +7,13 @@ export interface MermaidNormalizedLines {
   firstMeaningfulLineIndex: number;
 }
 
+export interface TextLineMetrics {
+  lines: string[];
+  maxLineLength: number;
+  lineCount: number;
+  hasNonAscii: boolean;
+}
+
 export function isIgnorableMermaidLine(raw: string): boolean {
   const t = raw.trim();
   if (t.length === 0) return true;
@@ -30,6 +37,68 @@ export function normalizeMermaidLines(mermaid: string): MermaidNormalizedLines {
   const firstMeaningfulLineIndex = lines.findIndex(line => !isIgnorableMermaidLine(line));
 
   return { lines, firstMeaningfulLineIndex };
+}
+
+export function normalizeMermaidLabel(
+  label: string,
+  options?: { stripWrappingBrackets?: boolean }
+): string {
+  let normalized = label.trim();
+
+  if (options?.stripWrappingBrackets) {
+    const bracketWrapped = normalized.match(/^\[(.*)\]$/);
+    if (bracketWrapped) {
+      normalized = bracketWrapped[1].trim();
+    }
+  }
+
+  normalized = normalized
+    .replace(/\\\\r\\\\n/g, '\n')
+    .replace(/\\\\n/g, '\n')
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\\"/g, '"')
+    .replace(/\\'/g, "'");
+
+  if (
+    (normalized.startsWith('"') && normalized.endsWith('"')) ||
+    (normalized.startsWith("'") && normalized.endsWith("'"))
+  ) {
+    normalized = normalized.slice(1, -1);
+  }
+
+  return normalized.trim();
+}
+
+export function getTextLineMetrics(text: string): TextLineMetrics {
+  const lines = text.split('\n');
+  const maxLineLength = Math.max(...lines.map(line => line.length));
+  const hasNonAscii = /[^\u0000-\u007F]/.test(text);
+  return {
+    lines,
+    maxLineLength,
+    lineCount: lines.length,
+    hasNonAscii,
+  };
+}
+
+export function getCharWidthFactor(
+  text: string,
+  asciiFactor = 0.6,
+  nonAsciiFactor = 0.7
+): number {
+  return /[^\u0000-\u007F]/.test(text) ? nonAsciiFactor : asciiFactor;
+}
+
+export function estimateTextWidth(
+  text: string,
+  fontSize: number,
+  asciiFactor = 0.6,
+  nonAsciiFactor = 0.7
+): number {
+  const { maxLineLength } = getTextLineMetrics(text);
+  const charWidthFactor = getCharWidthFactor(text, asciiFactor, nonAsciiFactor);
+  return maxLineLength * (fontSize * charWidthFactor);
 }
 
 /**

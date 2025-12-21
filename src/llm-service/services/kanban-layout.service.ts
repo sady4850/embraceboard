@@ -5,6 +5,7 @@
  */
 
 import { KanbanBoard } from './mermaid-kanban-parser.service';
+import { getCharWidthFactor } from './mermaid-utils';
 
 export interface KanbanLayoutTitle {
   text: string;
@@ -66,7 +67,10 @@ export class KanbanLayoutService {
     let title: KanbanLayoutTitle | undefined;
     let titleHeight = 0;
     if (board.title) {
-      const wrappedTitle = this.wrapText(board.title, this.maxCharsForWidth(boardWidth, TITLE_FONT_SIZE));
+      const wrappedTitle = this.wrapText(
+        board.title,
+        this.maxCharsForWidth(boardWidth, TITLE_FONT_SIZE, board.title)
+      );
       titleHeight = this.textHeight(wrappedTitle, TITLE_FONT_SIZE);
       title = {
         text: wrappedTitle,
@@ -101,7 +105,7 @@ export class KanbanLayoutService {
         id: column.id,
         label: this.wrapText(
           column.label,
-          this.maxCharsForWidth(COLUMN_WIDTH - COLUMN_INNER_PADDING * 2, HEADER_FONT_SIZE)
+          this.maxCharsForWidth(COLUMN_WIDTH - COLUMN_INNER_PADDING * 2, HEADER_FONT_SIZE, column.label)
         ),
         x: columnX,
         y: columnY,
@@ -113,7 +117,10 @@ export class KanbanLayoutService {
       let currentCardTopY = columnsTopY + HEADER_HEIGHT + COLUMN_INNER_PADDING;
 
       for (const card of column.cards) {
-        const wrapped = this.wrapText(card.label, this.maxCharsForWidth(cardWidth, CARD_FONT_SIZE));
+        const wrapped = this.wrapText(
+          card.label,
+          this.maxCharsForWidth(cardWidth, CARD_FONT_SIZE, card.label)
+        );
         const height = this.cardHeight(wrapped, true);
         const cardCenterY = currentCardTopY + height / 2;
 
@@ -194,8 +201,8 @@ export class KanbanLayoutService {
     return { title, columns, cards, boundingBox };
   }
 
-  private maxCharsForWidth(width: number, fontSize: number): number {
-    const approxCharWidth = fontSize * 0.6;
+  private maxCharsForWidth(width: number, fontSize: number, sampleText: string): number {
+    const approxCharWidth = fontSize * getCharWidthFactor(sampleText, 0.6, 0.7);
     return Math.max(6, Math.floor(width / approxCharWidth));
   }
 
@@ -207,7 +214,12 @@ export class KanbanLayoutService {
   }
 
   private cardHeight(label: string, alreadyWrapped?: boolean): number {
-    const wrapped = alreadyWrapped ? label : this.wrapText(label, this.maxCharsForWidth(COLUMN_WIDTH - COLUMN_INNER_PADDING * 2, CARD_FONT_SIZE));
+    const wrapped = alreadyWrapped
+      ? label
+      : this.wrapText(
+          label,
+          this.maxCharsForWidth(COLUMN_WIDTH - COLUMN_INNER_PADDING * 2, CARD_FONT_SIZE, label)
+        );
     const contentHeight = this.textHeight(wrapped, CARD_FONT_SIZE);
     return Math.max(50, contentHeight);
   }
