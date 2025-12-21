@@ -5,7 +5,12 @@
  * Reference: https://mermaid.js.org/syntax/kanban.html
  */
 
-import { extractIcon, isIgnorableMermaidLine, normalizeMermaidLines } from './mermaid-utils';
+import {
+  extractIcon,
+  isIgnorableMermaidLine,
+  normalizeMermaidLabel,
+  normalizeMermaidLines,
+} from './mermaid-utils';
 
 export interface KanbanCard {
   id: string;
@@ -68,7 +73,7 @@ export class MermaidKanbanParserService {
           throw new KanbanParseError(`Empty title at line ${i + 1}.`);
         }
         const { label, icon } = extractIcon(titleText);
-        const normalizedLabel = this.normalizeLabel(label);
+        const normalizedLabel = normalizeMermaidLabel(label, { stripWrappingBrackets: true });
         if (!normalizedLabel) {
           throw new KanbanParseError(`Empty title at line ${i + 1}.`);
         }
@@ -83,7 +88,7 @@ export class MermaidKanbanParserService {
           throw new KanbanParseError(`Empty section title at line ${i + 1}.`);
         }
         const { label, icon } = extractIcon(sectionText);
-        const normalizedLabel = this.normalizeLabel(label);
+        const normalizedLabel = normalizeMermaidLabel(label, { stripWrappingBrackets: true });
         if (!normalizedLabel) {
           throw new KanbanParseError(`Empty section title at line ${i + 1}.`);
         }
@@ -108,7 +113,7 @@ export class MermaidKanbanParserService {
       }
 
       const { label, icon } = extractIcon(cardText);
-      const normalizedLabel = this.normalizeLabel(label);
+      const normalizedLabel = normalizeMermaidLabel(label, { stripWrappingBrackets: true });
 
       if (!normalizedLabel) {
         throw new KanbanParseError(`Empty card label at line ${i + 1}.`);
@@ -137,14 +142,6 @@ export class MermaidKanbanParserService {
     };
   }
 
-  private normalizeLabel(label: string): string {
-    const trimmed = label.trim();
-    const bracketWrapped = trimmed.match(/^\[(.*)\]$/);
-    if (bracketWrapped) {
-      return bracketWrapped[1].trim();
-    }
-    return trimmed;
-  }
 }
 
 export const mermaidKanbanParserService = new MermaidKanbanParserService();

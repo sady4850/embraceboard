@@ -9,6 +9,7 @@ import {
   BaseLayoutEdge,
   BaseLayoutNode,
 } from './excalidraw-base-builder.service';
+import { estimateTextWidth, getTextLineMetrics } from './mermaid-utils';
 
 export interface MindmapLayoutResult {
   nodes: Array<BaseLayoutNode & { level: number; label: string; icon?: string }>;
@@ -186,16 +187,20 @@ export class MindmapLayoutService {
   /**
    * Estimate node size based on label length and optional icon.
    * Mirrors flowchart sizing defaults for consistency.
+   * Note: icon parameter is currently unused but kept for future icon-based sizing adjustments.
    */
   private estimateNodeSize(label: string, icon?: string): { width: number; height: number } {
-    const charWidth = 10;
-    const padding = 40;
+    const { lineCount } = getTextLineMetrics(label);
+    const horizontalPadding = 40;
+    const verticalPadding = 30;
     const minWidth = 80;
     const minHeight = 40;
 
-    const effectiveText = label;
-    const width = Math.max(minWidth, effectiveText.length * charWidth + padding);
-    const height = minHeight;
+    const fontSize = 20;
+    const lineHeight = fontSize * 1.25;
+    const textHeight = lineCount * lineHeight;
+    const width = Math.max(minWidth, estimateTextWidth(label, fontSize) + horizontalPadding);
+    const height = Math.max(minHeight, textHeight + verticalPadding);
 
     return { width, height };
   }

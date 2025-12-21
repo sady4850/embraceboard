@@ -4,7 +4,12 @@
  * Parses Mermaid mindmap syntax into a tree representation.
  */
 
-import { extractIcon, isIgnorableMermaidLine, normalizeMermaidLines } from './mermaid-utils';
+import {
+  extractIcon,
+  isIgnorableMermaidLine,
+  normalizeMermaidLabel,
+  normalizeMermaidLines,
+} from './mermaid-utils';
 
 export interface MindmapNode {
   id: string;
@@ -137,9 +142,7 @@ export class MermaidMindmapParserService {
     }
 
     const { label: withoutIcon, icon } = extractIcon(content);
-    content = withoutIcon;
-
-    const label = content.trim();
+    const label = normalizeMermaidLabel(withoutIcon);
     if (!label) {
       throw new MindmapParseError(`Empty node label at line ${lineNumber}.`);
     }
