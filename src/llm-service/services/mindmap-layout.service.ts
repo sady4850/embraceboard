@@ -187,6 +187,7 @@ export class MindmapLayoutService {
   /**
    * Estimate node size based on label length and optional icon.
    * Mirrors flowchart sizing defaults for consistency.
+   * Note: icon parameter is currently unused but kept for future icon-based sizing adjustments.
    */
   private estimateNodeSize(label: string, icon?: string): { width: number; height: number } {
     const { lineCount } = getTextLineMetrics(label);
