@@ -41,7 +41,12 @@ router.post('/check', authenticateInternal, async (req: Request, res: Response) 
     const response: UsageCheckResponse = {
       allowed: result.allowed,
       quota: {
-        tokensUsed: result.quota?.aiTokensUsed || 0,
+        costUsedMilli: result.quota?.aiCostUsedMilli || 0,
+        costLimitMilli: config.tiers.pro.monthlyCostLimitMilli,
+        costRemainingMilli: Math.max(
+          0,
+          config.tiers.pro.monthlyCostLimitMilli - (result.quota?.aiCostUsedMilli || 0),
+        ),
         period: result.quota
           ? `${result.quota.periodStart.toISOString()} to ${result.quota.periodEnd.toISOString()}`
           : 'No active period',
