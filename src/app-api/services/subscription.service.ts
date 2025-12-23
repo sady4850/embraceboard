@@ -6,12 +6,10 @@ export async function grantSubscription(
   billingInterval: 'month' | 'year' = 'month',
 ) {
   const periodStart = new Date();
-  const periodEnd = new Date(periodStart);
-  if (billingInterval === 'year') {
-    periodEnd.setFullYear(periodEnd.getFullYear() + 1);
-  } else {
-    periodEnd.setMonth(periodEnd.getMonth() + 1);
-  }
+  const periodEnd =
+    billingInterval === 'year'
+      ? addYearsClamped(periodStart, 1)
+      : addMonthsClamped(periodStart, 1);
 
   const pricePerPeriodCents = billingInterval === 'year' ? 19000 : 1900;
 
@@ -54,4 +52,20 @@ export async function grantSubscription(
   console.log(`   Price: $${(pricePerPeriodCents / 100).toFixed(2)} ${subscription.currency}`);
 
   return subscription;
+}
+
+function addMonthsClamped(date: Date, months: number): Date {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const day = date.getDate();
+  const result = new Date(date);
+  result.setDate(1);
+  result.setFullYear(year, month + months, 1);
+  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(day, lastDay));
+  return result;
+}
+
+function addYearsClamped(date: Date, years: number): Date {
+  return addMonthsClamped(date, years * 12);
 }
