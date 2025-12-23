@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { authenticateInternal } from '../middleware/auth';
+import { config } from '../config';
 import {
   UsageCheckRequest,
   UsageCheckResponse,
@@ -35,7 +36,7 @@ router.post('/check', authenticateInternal, async (req: Request, res: Response) 
       });
     }
 
-    // Check token quota
+    // Check cost quota
     const result = await usageService.checkTokenQuota(userId);
 
     const response: UsageCheckResponse = {
