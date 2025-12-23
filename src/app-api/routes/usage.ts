@@ -42,7 +42,6 @@ router.post('/check', authenticateInternal, async (req: Request, res: Response) 
       allowed: result.allowed,
       quota: {
         tokensUsed: result.quota?.aiTokensUsed || 0,
-        tokensLimit: 1_000_000, // Legacy support
         period: result.quota
           ? `${result.quota.periodStart.toISOString()} to ${result.quota.periodEnd.toISOString()}`
           : 'No active period',

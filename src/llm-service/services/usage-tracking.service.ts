@@ -22,6 +22,7 @@ interface TrackUsageParams {
     operation?: string;
     jobId?: string;
     documentId?: string;
+    [key: string]: unknown;
   };
 }
 
@@ -139,4 +140,3 @@ export async function checkQuota(userId: string): Promise<void> {
     console.warn('[UsageTracking] Quota check failed (fail-open):', error.message);
   }
 }
-

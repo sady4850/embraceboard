@@ -127,12 +127,7 @@ chatRouter.post('/plan', validateRequest(PlanRequestSchema), async (req: Request
       });
     }
     if ((error as Error).message === 'Quota exceeded') {
-      return res.status(403).json({
-        success: false,
-        code: 'QUOTA_EXCEEDED',
-        error: 'Monthly AI token quota exceeded. Please upgrade your plan or wait for the next billing cycle.',
-        requestId,
-      });
+      return sendQuotaExceeded(res, requestId);
     }
     throw error;
   }
@@ -145,6 +140,15 @@ function logMetric(entry: Record<string, unknown>) {
       ...entry,
     }),
   );
+}
+
+function sendQuotaExceeded(res: Response, requestId: string) {
+  return res.status(403).json({
+    success: false,
+    code: 'QUOTA_EXCEEDED',
+    error: 'Monthly AI token quota exceeded. Please upgrade your plan or wait for the next billing cycle.',
+    requestId,
+  });
 }
 
 function logPlannerModel(model: string, requestId: string) {
@@ -294,12 +298,7 @@ chatRouter.post('/exec/stream/init', async (req: Request, res: Response) => {
     await checkQuota(userId);
   } catch (error: any) {
     if (error.message === 'Quota exceeded') {
-      return res.status(403).json({
-        success: false,
-        code: 'QUOTA_EXCEEDED',
-        error: 'Monthly AI token quota exceeded. Please upgrade your plan or wait for the next billing cycle.',
-        requestId,
-      });
+      return sendQuotaExceeded(res, requestId);
     }
     // Log other errors but allow to proceed (fail-open logic handled in checkQuota but re-thrown)
     console.warn('[StreamInit] Quota check error:', error);

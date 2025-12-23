@@ -72,7 +72,6 @@ export interface UsageCheckResponse {
   allowed: boolean;
   quota: {
     tokensUsed: number;
-    tokensLimit: number;
     period: string;
   };
 }

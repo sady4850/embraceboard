@@ -29,6 +29,7 @@ if (result.error) {
 }
 
 import { PrismaClient } from '@prisma/client';
+import { grantSubscription } from '../services/subscription.service';
 
 const prisma = new PrismaClient();
 
@@ -57,7 +58,7 @@ async function createUser(
 
       if (withSubscription && !existingUser.subscription) {
         console.log(`\n📝 Granting subscription to existing user...`);
-        await grantSubscription(existingUser.id, 'month');
+        await grantSubscription(prisma, existingUser.id, 'month');
       }
       return;
     }
@@ -80,7 +81,7 @@ async function createUser(
     // Grant subscription if requested
     if (withSubscription) {
       console.log(`\n📝 Granting subscription...`);
-      await grantSubscription(user.id, 'month');
+      await grantSubscription(prisma, user.id, 'month');
     }
   } catch (error) {
     console.error('❌ Error creating user:', error);
@@ -88,62 +89,6 @@ async function createUser(
   } finally {
     await prisma.$disconnect();
   }
-}
-
-async function grantSubscription(userId: string, billingInterval: 'month' | 'year' = 'month') {
-  // Set billing period dates
-  const periodStart = new Date();
-  const periodEnd = new Date(periodStart);
-  if (billingInterval === 'year') {
-    periodEnd.setFullYear(periodEnd.getFullYear() + 1);
-  } else {
-    periodEnd.setMonth(periodEnd.getMonth() + 1);
-  }
-
-  // Default pricing (in cents)
-  const pricePerPeriodCents = billingInterval === 'year' ? 19000 : 1900;
-
-  await prisma.$transaction(async (tx) => {
-    // Upsert subscription
-    const subscription = await tx.subscription.upsert({
-      where: { userId },
-      create: {
-        userId,
-        status: 'active',
-        tier: 'pro',
-        billingInterval,
-        pricePerPeriodCents,
-        currency: 'USD',
-        currentPeriodStart: periodStart,
-        currentPeriodEnd: periodEnd,
-        cancelAtPeriodEnd: false,
-        dodopaymentsSubscriptionId: null,
-        dodopaymentsCustomerId: null,
-        dodopaymentsTransactionId: null,
-        dodopaymentsPriceId: null,
-      },
-      update: {
-        status: 'active',
-        tier: 'pro',
-        billingInterval,
-        pricePerPeriodCents,
-        currency: 'USD',
-        currentPeriodStart: periodStart,
-        currentPeriodEnd: periodEnd,
-        cancelAtPeriodEnd: false,
-      },
-    });
-
-    // Usage tracking now uses UsageEvent only (no quota table needed)
-    // Quota checks query UsageEvent by period automatically
-
-    console.log(`✅ Subscription granted!`);
-    console.log(`   Status: ${subscription.status}`);
-    console.log(`   Tier: ${subscription.tier}`);
-    console.log(`   Billing Interval: ${subscription.billingInterval}`);
-    console.log(`   Current Period: ${periodStart.toISOString()} to ${periodEnd.toISOString()}`);
-    console.log(`   Price: $${(pricePerPeriodCents / 100).toFixed(2)} ${subscription.currency}`);
-  });
 }
 
 const args = process.argv.slice(2);
@@ -169,4 +114,3 @@ if (!clerkUserId || !email) {
 }
 
 createUser(clerkUserId, email, displayName, withSubscription);
-

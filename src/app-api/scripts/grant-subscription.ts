@@ -30,10 +30,11 @@ if (result.error) {
 }
 
 import { PrismaClient } from '@prisma/client';
+import { grantSubscription } from '../services/subscription.service';
 
 const prisma = new PrismaClient();
 
-async function grantSubscription(
+async function grantSubscriptionForIdentifier(
   identifier: string,
   billingInterval: 'month' | 'year' = 'month',
 ) {
@@ -74,62 +75,7 @@ async function grantSubscription(
 
     console.log(`Found user: ${user.email} (${user.clerkUserId})`);
 
-    // Set billing period dates
-    const periodStart = new Date();
-    const periodEnd = new Date(periodStart);
-    if (billingInterval === 'year') {
-      periodEnd.setFullYear(periodEnd.getFullYear() + 1);
-    } else {
-      periodEnd.setMonth(periodEnd.getMonth() + 1);
-    }
-
-    // Default pricing (in cents) - adjust as needed
-    const pricePerPeriodCents = billingInterval === 'year' ? 19000 : 1900;
-
-    // Create or update subscription
-    await prisma.$transaction(async (tx) => {
-      // Upsert subscription
-      const subscription = await tx.subscription.upsert({
-        where: { userId: user.id },
-        create: {
-          userId: user.id,
-          status: 'active',
-          tier: 'pro',
-          billingInterval,
-          pricePerPeriodCents,
-          currency: 'USD',
-          currentPeriodStart: periodStart,
-          currentPeriodEnd: periodEnd,
-          cancelAtPeriodEnd: false,
-          // DodoPayments fields are optional for manual subscriptions
-          dodopaymentsSubscriptionId: null,
-          dodopaymentsCustomerId: null,
-          dodopaymentsTransactionId: null,
-          dodopaymentsPriceId: null,
-        },
-        update: {
-          status: 'active',
-          tier: 'pro',
-          billingInterval,
-          pricePerPeriodCents,
-          currency: 'USD',
-          currentPeriodStart: periodStart,
-          currentPeriodEnd: periodEnd,
-          cancelAtPeriodEnd: false,
-          // Don't overwrite DodoPayments fields if they exist
-        },
-      });
-
-      // Usage tracking now uses UsageEvent only (no quota table needed)
-      // Quota checks query UsageEvent by period automatically
-
-      console.log(`\n✅ Subscription granted successfully!`);
-      console.log(`   Status: ${subscription.status}`);
-      console.log(`   Tier: ${subscription.tier}`);
-      console.log(`   Billing Interval: ${subscription.billingInterval}`);
-      console.log(`   Current Period: ${periodStart.toISOString()} to ${periodEnd.toISOString()}`);
-      console.log(`   Price: $${(pricePerPeriodCents / 100).toFixed(2)} ${subscription.currency}`);
-    });
+    await grantSubscription(prisma, user.id, billingInterval);
   } catch (error) {
     console.error('❌ Error granting subscription:', error);
     process.exit(1);
@@ -155,5 +101,4 @@ if (!identifier) {
 
 const billingInterval = billingIntervalArg === 'year' ? 'year' : 'month';
 
-grantSubscription(identifier, billingInterval);
-
+  grantSubscriptionForIdentifier(identifier, billingInterval);

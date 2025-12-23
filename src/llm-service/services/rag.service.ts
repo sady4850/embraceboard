@@ -342,7 +342,6 @@ async function processEmbeddings(
           },
           metadata: {
             phase: 'execution', // Using 'execution' for background jobs
-            // @ts-ignore
             jobId: job.id,
             documentId: job.documentId,
           },
@@ -416,7 +415,6 @@ export async function search(
       },
       metadata: {
         phase: 'execution',
-        // @ts-ignore
         operation: 'search_query',
       },
     }).catch(err => console.error('Failed to track search usage:', err));
