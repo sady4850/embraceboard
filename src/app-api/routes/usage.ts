@@ -98,6 +98,20 @@ router.post('/track', authenticateInternal, async (req: Request, res: Response) 
       });
     }
 
+    if (inputTokens !== undefined && inputTokens < 0) {
+      return res.status(400).json({
+        error: 'Bad Request',
+        message: 'Invalid inputTokens. Must be a non-negative number',
+      });
+    }
+
+    if (outputTokens !== undefined && outputTokens < 0) {
+      return res.status(400).json({
+        error: 'Bad Request',
+        message: 'Invalid outputTokens. Must be a non-negative number',
+      });
+    }
+
     // Calculate cost if not provided but token details are available
     // Cost is in millicents (1 = $0.001)
     let finalCostMilli = costMilli;
