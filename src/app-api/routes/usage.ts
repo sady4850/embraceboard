@@ -39,9 +39,17 @@ router.post('/check', authenticateInternal, async (req: Request, res: Response) 
     // Check cost quota
     const result = await usageService.checkTokenQuota(userId);
     const tierKey = result.subscription?.tier as keyof typeof config.tiers | undefined;
-    const costLimitMilli = tierKey && config.tiers[tierKey]
-      ? config.tiers[tierKey].monthlyCostLimitMilli
-      : config.tiers.pro.monthlyCostLimitMilli;
+    if (!tierKey || !(tierKey in config.tiers)) {
+      console.error('Usage check failed: invalid subscription tier', {
+        tier: result.subscription?.tier ?? null,
+        userId,
+      });
+      return res.status(500).json({
+        error: 'Internal Server Error',
+        message: `Invalid subscription tier: ${result.subscription?.tier ?? 'null'}`,
+      });
+    }
+    const costLimitMilli = config.tiers[tierKey].monthlyCostLimitMilli;
     const costUsedMilli = result.quota?.aiCostUsedMilli || 0;
 
     const response: UsageCheckResponse = {
