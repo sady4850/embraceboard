@@ -21,6 +21,8 @@ import type {
   EmbeddingResponse,
 } from '../types/rag';
 
+import { trackUsage, checkQuota } from './usage-tracking.service';
+
 // ============================================
 // Configuration
 // ============================================
@@ -212,7 +214,7 @@ export async function ingest(clerkUserId: string, payload: IngestPayload): Promi
 /**
  * Generate embeddings for a batch of texts
  */
-async function generateEmbeddings(texts: string[]): Promise<number[][]> {
+async function generateEmbeddings(texts: string[]): Promise<{ embeddings: number[][]; usage?: { prompt_tokens: number; total_tokens: number } }> {
   const response = await openai.embeddings.create({
     model: EMBEDDING_MODEL,
     input: texts,
@@ -221,7 +223,10 @@ async function generateEmbeddings(texts: string[]): Promise<number[][]> {
 
   // Sort by index to ensure correct order
   const sorted = response.data.sort((a, b) => a.index - b.index);
-  return sorted.map((item) => item.embedding);
+  return {
+    embeddings: sorted.map((item) => item.embedding),
+    usage: response.usage,
+  };
 }
 
 /**
@@ -272,7 +277,7 @@ export async function startEmbeddingJob(
   });
 
   // Start async embedding process
-  processEmbeddings(job, chunksToEmbed).catch((error) => {
+  processEmbeddings(job, chunksToEmbed, clerkUserId).catch((error) => {
     console.error('Embedding process failed:', error);
     jobManager.update(job.id, {
       status: 'error',
@@ -293,7 +298,8 @@ export async function startEmbeddingJob(
  */
 async function processEmbeddings(
   job: EmbeddingJob,
-  chunks: Array<{ id: string; content: string }>
+  chunks: Array<{ id: string; content: string }>,
+  userId: string
 ): Promise<void> {
   const batches = [];
   for (let i = 0; i < chunks.length; i += EMBEDDING_BATCH_SIZE) {
@@ -308,9 +314,40 @@ async function processEmbeddings(
         break;
       }
 
+      // Check quota before processing batch
+      try {
+        await checkQuota(userId);
+      } catch (error: any) {
+        if (error.message === 'Quota exceeded') {
+          // Fail the job if quota exceeded
+          throw new Error('Monthly AI token quota exceeded. Cannot embed document.');
+        }
+        // Log other errors but proceed (fail-open)
+        console.warn('Quota check failed during embedding:', error);
+      }
+
       // Generate embeddings for batch
       const texts = batch.map((c) => c.content);
-      const embeddings = await generateEmbeddings(texts);
+      const { embeddings, usage } = await generateEmbeddings(texts);
+
+      // Track usage
+      if (usage) {
+        trackUsage({
+          userId,
+          model: EMBEDDING_MODEL,
+          usage: {
+            input_tokens: usage.prompt_tokens,
+            output_tokens: 0, // Embeddings have no output tokens
+            total_tokens: usage.total_tokens,
+          },
+          metadata: {
+            phase: 'execution', // Using 'execution' for background jobs
+            // @ts-ignore
+            jobId: job.id,
+            documentId: job.documentId,
+          },
+        }).catch(err => console.error('Failed to track embedding usage:', err));
+      }
 
       // Update chunks with embeddings in database (use raw SQL for vector type)
       for (let idx = 0; idx < batch.length; idx++) {
@@ -364,8 +401,26 @@ export async function search(
   const userId = await ensureUserRecord(clerkUserId);
 
   // Generate embedding for query
-  const queryEmbedding = await generateEmbeddings([query]);
+  const { embeddings: queryEmbedding, usage } = await generateEmbeddings([query]);
   const embeddingVector = `[${queryEmbedding[0].join(',')}]`;
+
+  // Track usage for query embedding
+  if (usage) {
+    trackUsage({
+      userId: clerkUserId, // Search takes clerkUserId
+      model: EMBEDDING_MODEL,
+      usage: {
+        input_tokens: usage.prompt_tokens,
+        output_tokens: 0,
+        total_tokens: usage.total_tokens,
+      },
+      metadata: {
+        phase: 'execution',
+        // @ts-ignore
+        operation: 'search_query',
+      },
+    }).catch(err => console.error('Failed to track search usage:', err));
+  }
 
   // Perform vector similarity search with user filtering
   // NOTE: Using raw query because Prisma doesn't support vector operations natively

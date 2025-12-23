@@ -29,7 +29,6 @@ export interface SubscriptionInfo {
 export interface SubscriptionFeatures {
   hasExport: boolean;
   hasHistory: boolean;
-  canUseGPT4: boolean;
 }
 
 export interface QuotaInfo {
@@ -95,10 +94,10 @@ export interface UsageTrackRequest {
     sessionId?: string;
     model?: string;
     roomId?: string;
-    promptTokens?: number;
-    completionTokens?: number;
   };
-  costCents?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  costMilli?: number;
 }
 
 export interface UsageTrackResponse {

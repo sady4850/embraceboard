@@ -42,7 +42,7 @@ router.post('/check', authenticateInternal, async (req: Request, res: Response) 
       allowed: result.allowed,
       quota: {
         tokensUsed: result.quota?.aiTokensUsed || 0,
-        tokensLimit: 1_000_000, // 1M tokens per month
+        tokensLimit: 1_000_000, // Legacy support
         tokensRemaining: result.tokensRemaining,
         conversationsRemaining: result.conversationsRemaining,
         period: result.quota
@@ -64,12 +64,12 @@ router.post('/check', authenticateInternal, async (req: Request, res: Response) 
 /**
  * POST /api/usage/track
  * Track token/message usage after AI request completion
- * Body: { userId (Clerk ID), eventType, quantity, metadata?, costCents? }
+ * Body: { userId (Clerk ID), eventType, quantity, inputTokens, outputTokens, metadata?, costMilli? }
  * Used by LLM service to record actual token consumption
  */
 router.post('/track', authenticateInternal, async (req: Request, res: Response) => {
   try {
-    const { userId, eventType, quantity, metadata, costCents } = req.body as UsageTrackRequest;
+    const { userId, eventType, quantity, inputTokens, outputTokens, metadata, costMilli } = req.body as UsageTrackRequest;
 
     // Validate request
     if (!userId) {
@@ -94,12 +94,13 @@ router.post('/track', authenticateInternal, async (req: Request, res: Response) 
     }
 
     // Calculate cost if not provided but token details are available
-    let finalCostCents = costCents;
-    if (!finalCostCents && metadata?.model && metadata?.promptTokens && metadata?.completionTokens) {
-      finalCostCents = usageService.calculateTokenCost({
+    // Cost is in millicents (1 = $0.001)
+    let finalCostMilli = costMilli;
+    if (finalCostMilli === undefined && metadata?.model && inputTokens !== undefined && outputTokens !== undefined) {
+      finalCostMilli = usageService.calculateTokenCost({
         model: metadata.model,
-        promptTokens: metadata.promptTokens,
-        completionTokens: metadata.completionTokens,
+        promptTokens: inputTokens,
+        completionTokens: outputTokens,
       });
     }
 
@@ -108,8 +109,10 @@ router.post('/track', authenticateInternal, async (req: Request, res: Response) 
       userId,
       eventType,
       quantity,
+      inputTokens,
+      outputTokens,
       metadata,
-      costCents: finalCostCents,
+      costMilli: finalCostMilli,
     });
 
     const response: UsageTrackResponse = {

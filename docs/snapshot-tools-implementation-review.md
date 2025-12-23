@@ -383,8 +383,7 @@ The following areas should be covered by tests:
 - ✅ `src/llm-service/types/schemas.ts` - Request validation schemas
 
 ### Documentation
-- ✅ `docs/mcp-canvas-snapshots-plan.md` - Original plan
-- ✅ `docs/mcp-to-native-functions-plan.md` - Migration plan
+- ✅ Snapshot tools plan docs removed after implementation (see git history if needed)
 
 ---
 
@@ -432,4 +431,3 @@ The snapshot tools implementation is **functionally complete** and follows good 
 - ✅ Verified all official examples use `"type": "input_image"` (not `input_image_url`)
 - ✅ Confirmed current implementation is correct
 - ⚠️ Found inconsistent debug logging check (non-functional issue)
-

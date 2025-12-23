@@ -638,7 +638,6 @@ No new backend environment variables required. Uses existing:
 
 - Research Document: `docs/viewport-high-res-implementation-research.md`
 - Review Document: `docs/snapshot-tools-implementation-review.md`
-- Original Plan: `docs/mcp-canvas-snapshots-plan.md`
 
 ---
 
@@ -684,5 +683,4 @@ No new backend environment variables required. Uses existing:
 5. Deploy to staging
 6. Monitor and validate
 7. Deploy to production
-
 

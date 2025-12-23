@@ -44,6 +44,11 @@ export interface PlanMessageResult {
   modelUsed: string;
   rawTools: string[];
   droppedTools: string[];
+  usage?: {
+    input_tokens: number;
+    output_tokens: number;
+    total_tokens: number;
+  };
 }
 
 export async function planMessage(message: string, options?: PlanMessageOptions): Promise<PlanMessageResult> {
@@ -102,6 +107,11 @@ export async function planMessage(message: string, options?: PlanMessageOptions)
       modelUsed: model,
       rawTools,
       droppedTools,
+      usage: response.usage ? {
+        input_tokens: response.usage.input_tokens,
+        output_tokens: response.usage.output_tokens,
+        total_tokens: response.usage.total_tokens,
+      } : undefined,
     };
   } catch (error: any) {
     if (error instanceof PlannerServiceError) throw error;

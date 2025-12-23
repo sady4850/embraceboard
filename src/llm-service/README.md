@@ -16,7 +16,7 @@ Copy `.env.example` to `.env` and fill required keys.
 
 **OpenAI Configuration:**
 - `OPENAI_API_KEY` - OpenAI API key (required)
-- `OPENAI_RESPONSES_MODEL_EXEC` - Model for execution (default: gpt-4o)
+- `OPENAI_RESPONSES_MODEL_EXEC` - Model for execution (default: gpt-5.1)
 - `OPENAI_RESPONSES_MODEL_PLAN` - Model for planning (default: gpt-4o-mini)
 - `OPENAI_MAX_OUTPUT_TOKENS` - Maximum output tokens (default: 4096)
 - `EXECUTOR_DEFAULT_REASONING_MODE` - Override executor reasoning effort (`none`/`low`/`medium`/`high`, default: `none`)

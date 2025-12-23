@@ -48,15 +48,19 @@ export async function getOrResetQuota(
       update: {
         periodStart,
         periodEnd,
-        aiMessagesUsed: 0,
         aiTokensUsed: 0,
+        aiInputTokensUsed: 0,
+        aiOutputTokensUsed: 0,
+        aiCostUsedMilli: 0,
       },
       create: {
         userId,
         periodStart,
         periodEnd,
-        aiMessagesUsed: 0,
         aiTokensUsed: 0,
+        aiInputTokensUsed: 0,
+        aiOutputTokensUsed: 0,
+        aiCostUsedMilli: 0,
       },
     });
 
@@ -107,17 +111,22 @@ export async function checkTokenQuota(clerkUserId: string): Promise<{
   // Get or reset quota using database UUID
   const quota = await getOrResetQuota(user.id, user.subscription);
 
-  // Check if under token limit
-  const tokenLimit = config.tiers.pro.tokensPerMonth;
-  const tokensRemaining = Math.max(0, tokenLimit - quota.aiTokensUsed);
-  const allowed = quota.aiTokensUsed < tokenLimit;
+  // Check if under cost limit (stored in millicents: 1 = $0.001)
+  const costLimit = config.tiers.pro.monthlyCostLimitMilli;
+  const costUsed = quota.aiCostUsedMilli; // Note: column stores millicents despite name
+  const costRemaining = Math.max(0, costLimit - costUsed);
+  const allowed = costUsed < costLimit;
+
+  // Estimate remaining tokens based on average blended cost (simplified for display)
+  // Assuming a blend of gpt-4o-mini and gpt-5.1, roughly $2.00/1M tokens = 2000 milli per 1M
+  const estimatedTokensRemaining = Math.floor((costRemaining / 2000) * 1_000_000);
 
   return {
     allowed,
     quota,
     subscription: user.subscription,
-    tokensRemaining,
-    conversationsRemaining: Math.floor(tokensRemaining / 1500),
+    tokensRemaining: estimatedTokensRemaining, // Backward compatibility
+    conversationsRemaining: Math.floor(estimatedTokensRemaining / 1500),
   };
 }
 
@@ -129,19 +138,19 @@ export async function trackTokenUsage(params: {
   userId: string;
   eventType: 'ai_token' | 'ai_message';
   quantity: number;
+  inputTokens?: number;
+  outputTokens?: number;
   metadata?: {
     sessionId?: string;
     model?: string;
     roomId?: string;
-    promptTokens?: number;
-    completionTokens?: number;
   };
-  costCents?: number;
+  costMilli?: number;
 }): Promise<{
   success: boolean;
   quotaRemaining: number;
 }> {
-  const { userId: clerkUserId, eventType, quantity, metadata, costCents } = params;
+  const { userId: clerkUserId, eventType, quantity, inputTokens, outputTokens, metadata, costMilli } = params;
 
   // Get user and subscription by Clerk ID
   const user = await prisma.user.findUnique({
@@ -166,8 +175,9 @@ export async function trackTokenUsage(params: {
       userId: user.id,
       eventType,
       quantity,
+      inputTokens,
+      outputTokens,
       metadata: metadata || {},
-      costCents,
     },
   });
 
@@ -178,19 +188,26 @@ export async function trackTokenUsage(params: {
       aiTokensUsed: {
         increment: eventType === 'ai_token' ? quantity : 0,
       },
-      aiMessagesUsed: {
-        increment: eventType === 'ai_message' ? 1 : 0,
+      aiInputTokensUsed: {
+        increment: inputTokens || 0,
+      },
+      aiOutputTokensUsed: {
+        increment: outputTokens || 0,
+      },
+      aiCostUsedMilli: {
+        increment: costMilli || 0,
       },
     },
   });
 
   const quotaRemaining = Math.max(
     0,
-    config.tiers.pro.tokensPerMonth - updatedQuota.aiTokensUsed
+    config.tiers.pro.monthlyCostLimitMilli - updatedQuota.aiCostUsedMilli
   );
 
+  // costMilli is in millicents (1 = $0.001), so divide by 1000 to get dollars
   console.log(
-    `📊 Tracked ${quantity} tokens for user ${clerkUserId}. Remaining: ${quotaRemaining.toLocaleString()}`
+    `📊 Tracked ${quantity} tokens ($${((costMilli || 0)/1000).toFixed(4)}) for user ${clerkUserId}. Budget Remaining: $${(quotaRemaining/1000).toFixed(2)}`
   );
 
   return {
@@ -200,8 +217,9 @@ export async function trackTokenUsage(params: {
 }
 
 /**
- * Calculate cost in cents from token usage
- * Uses OpenAI pricing for gpt-4o-mini and gpt-4o
+ * Calculate cost in millicents from token usage
+ * 1 millicent = $0.001 (one tenth of a cent)
+ * Uses OpenAI pricing from config.modelPricing
  */
 export function calculateTokenCost(params: {
   model: string;
@@ -210,27 +228,25 @@ export function calculateTokenCost(params: {
 }): number {
   const { model, promptTokens, completionTokens } = params;
 
-  let inputCostPer1M: number;
-  let outputCostPer1M: number;
+  // Try to find exact or partial match in config
+  // We sort keys by length descending to match most specific first (e.g. "gpt-5.1" vs "gpt-4o-mini")
+  const pricingKeys = Object.keys(config.modelPricing)
+    .filter(k => k !== 'default')
+    .sort((a, b) => b.length - a.length);
 
-  // OpenAI pricing (as of Nov 2024)
-  if (model.includes('gpt-4o-mini')) {
-    inputCostPer1M = 0.15;   // $0.15 per 1M input tokens
-    outputCostPer1M = 0.60;  // $0.60 per 1M output tokens
-  } else if (model.includes('gpt-4o')) {
-    inputCostPer1M = 2.50;   // $2.50 per 1M input tokens
-    outputCostPer1M = 10.00; // $10.00 per 1M output tokens
-  } else {
-    // Default to gpt-4o pricing
-    inputCostPer1M = 2.50;
-    outputCostPer1M = 10.00;
-  }
+  const matchedKey = pricingKeys.find(key => model.includes(key));
+
+  const pricing = matchedKey
+    ? (config.modelPricing as any)[matchedKey]
+    : config.modelPricing.default;
+
+  const { inputCostPer1M, outputCostPer1M } = pricing;
 
   // Calculate cost in dollars
   const inputCost = (promptTokens / 1_000_000) * inputCostPer1M;
   const outputCost = (completionTokens / 1_000_000) * outputCostPer1M;
   const totalCostDollars = inputCost + outputCost;
 
-  // Convert to cents
-  return Math.round(totalCostDollars * 100);
+  // Convert to millicents (1 milli = $0.001)
+  return Math.round(totalCostDollars * 1000);
 }

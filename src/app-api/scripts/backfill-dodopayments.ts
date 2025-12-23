@@ -206,12 +206,18 @@ async function reconcileSubscription(
           userId: targetUserId,
           periodStart,
           periodEnd,
-          aiMessagesUsed: 0,
           aiTokensUsed: 0,
+          aiInputTokensUsed: 0,
+          aiOutputTokensUsed: 0,
+          aiCostUsedMilli: 0,
         },
         update: {
           periodStart,
           periodEnd,
+          aiTokensUsed: 0,
+          aiInputTokensUsed: 0,
+          aiOutputTokensUsed: 0,
+          aiCostUsedMilli: 0,
         },
       });
 
@@ -244,12 +250,18 @@ async function reconcileSubscription(
           userId: targetUserId,
           periodStart,
           periodEnd,
-          aiMessagesUsed: 0,
           aiTokensUsed: 0,
+          aiInputTokensUsed: 0,
+          aiOutputTokensUsed: 0,
+          aiCostUsedMilli: 0,
         },
         update: {
           periodStart,
           periodEnd,
+          aiTokensUsed: 0,
+          aiInputTokensUsed: 0,
+          aiOutputTokensUsed: 0,
+          aiCostUsedMilli: 0,
         },
       });
 
@@ -341,4 +353,3 @@ if (require.main === module) {
 }
 
 export { backfillSubscriptions };
-

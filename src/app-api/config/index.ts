@@ -81,16 +81,39 @@ export const config = {
   // Subscription Tiers
   tiers: {
     pro: {
-      tokensPerMonth: 1_000_000, // 1M tokens per month
-      aiMessages: 500, // Deprecated: kept for backwards compatibility
+      monthlyCostLimitMilli: 20_000, // $20.00 limit (in tenths of cents: 1 = $0.001)
       collaborators: -1, // unlimited
       hasHistory: true,
       hasExport: true,
-      canUseGPT4: true,
       models: {
         planning: "gpt-4o-mini",
-        execution: "gpt-4o",
+        execution: "gpt-5.1",
       },
+    },
+  },
+
+  // Model Pricing (per 1M tokens, in dollars)
+  modelPricing: {
+    'gpt-4o-mini': {
+      inputCostPer1M: 0.15,
+      outputCostPer1M: 0.60,
+    },
+    'gpt-5.1': {
+      inputCostPer1M: 1.25,
+      outputCostPer1M: 10.00,
+    },
+    'text-embedding-3-small': {
+      inputCostPer1M: 0.02,
+      outputCostPer1M: 0.00,
+    },
+    'text-embedding-3-large': {
+      inputCostPer1M: 0.13,
+      outputCostPer1M: 0.00,
+    },
+    // Default fallback (use gpt-5.1 pricing)
+    default: {
+      inputCostPer1M: 1.25,
+      outputCostPer1M: 10.00,
     },
   },
 } as const;
