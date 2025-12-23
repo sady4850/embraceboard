@@ -38,16 +38,18 @@ router.post('/check', authenticateInternal, async (req: Request, res: Response) 
 
     // Check cost quota
     const result = await usageService.checkTokenQuota(userId);
+    const tierKey = result.subscription?.tier as keyof typeof config.tiers | undefined;
+    const costLimitMilli = tierKey && config.tiers[tierKey]
+      ? config.tiers[tierKey].monthlyCostLimitMilli
+      : config.tiers.pro.monthlyCostLimitMilli;
+    const costUsedMilli = result.quota?.aiCostUsedMilli || 0;
 
     const response: UsageCheckResponse = {
       allowed: result.allowed,
       quota: {
-        costUsedMilli: result.quota?.aiCostUsedMilli || 0,
-        costLimitMilli: config.tiers.pro.monthlyCostLimitMilli,
-        costRemainingMilli: Math.max(
-          0,
-          config.tiers.pro.monthlyCostLimitMilli - (result.quota?.aiCostUsedMilli || 0),
-        ),
+        costUsedMilli,
+        costLimitMilli,
+        costRemainingMilli: Math.max(0, costLimitMilli - costUsedMilli),
         period: result.quota
           ? `${result.quota.periodStart.toISOString()} to ${result.quota.periodEnd.toISOString()}`
           : 'No active period',
