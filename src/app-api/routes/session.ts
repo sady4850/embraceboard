@@ -45,20 +45,12 @@ router.get("/", authenticateClerk, async (req: AuthenticatedRequest, res: Respon
     const costLimit = config.tiers.pro.monthlyCostLimitMilli;
     const costRemaining = Math.max(0, costLimit - costUsed);
 
-    // Calculate approximate remaining tokens for display (assuming blended rate ~$2.00/1M = 2000 milli/1M)
-    const estimatedTokensRemaining = Math.floor((costRemaining / 2000) * 1_000_000);
-    const estimatedTokensUsed = Math.floor((costUsed / costLimit) * 1_000_000); // Rough visual approximation
-
     const quota = {
-      tokens: {
-        used: estimatedTokensUsed,
-        limit: 1_000_000, // Visual anchor
-        remaining: estimatedTokensRemaining,
+      cost: {
+        usedMilli: costUsed,
+        limitMilli: costLimit,
+        remainingMilli: costRemaining,
         percentUsed: Math.round((costUsed / costLimit) * 100),
-        conversationsRemaining: Math.max(
-          0,
-          Math.floor(estimatedTokensRemaining / 1500),
-        ),
       },
     };
 

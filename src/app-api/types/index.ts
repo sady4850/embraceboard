@@ -32,17 +32,10 @@ export interface SubscriptionFeatures {
 }
 
 export interface QuotaInfo {
-  tokens: {
-    used: number;
-    limit: number;
-    remaining: number;
-    percentUsed: number;
-    conversationsRemaining: number;
-  };
-  aiMessages: {
-    used: number;
-    limit: number;
-    remaining: number;
+  cost: {
+    usedMilli: number;
+    limitMilli: number;
+    remainingMilli: number;
     percentUsed: number;
   };
 }
@@ -80,8 +73,6 @@ export interface UsageCheckResponse {
   quota: {
     tokensUsed: number;
     tokensLimit: number;
-    tokensRemaining: number;
-    conversationsRemaining: number;
     period: string;
   };
 }

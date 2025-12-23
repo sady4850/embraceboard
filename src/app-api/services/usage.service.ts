@@ -79,8 +79,6 @@ export async function checkTokenQuota(clerkUserId: string): Promise<{
   allowed: boolean;
   quota: UsageQuota | null;
   subscription: Subscription | null;
-  tokensRemaining: number;
-  conversationsRemaining: number;
 }> {
   // Get user's subscription by Clerk ID
   const user = await prisma.user.findUnique({
@@ -93,8 +91,6 @@ export async function checkTokenQuota(clerkUserId: string): Promise<{
       allowed: false,
       quota: null,
       subscription: null,
-      tokensRemaining: 0,
-      conversationsRemaining: 0,
     };
   }
 
@@ -103,8 +99,6 @@ export async function checkTokenQuota(clerkUserId: string): Promise<{
       allowed: false,
       quota: null,
       subscription: user.subscription,
-      tokensRemaining: 0,
-      conversationsRemaining: 0,
     };
   }
 
@@ -114,19 +108,12 @@ export async function checkTokenQuota(clerkUserId: string): Promise<{
   // Check if under cost limit (stored in millicents: 1 = $0.001)
   const costLimit = config.tiers.pro.monthlyCostLimitMilli;
   const costUsed = quota.aiCostUsedMilli; // Note: column stores millicents despite name
-  const costRemaining = Math.max(0, costLimit - costUsed);
   const allowed = costUsed < costLimit;
-
-  // Estimate remaining tokens based on average blended cost (simplified for display)
-  // Assuming a blend of gpt-4o-mini and gpt-5.1, roughly $2.00/1M tokens = 2000 milli per 1M
-  const estimatedTokensRemaining = Math.floor((costRemaining / 2000) * 1_000_000);
 
   return {
     allowed,
     quota,
     subscription: user.subscription,
-    tokensRemaining: estimatedTokensRemaining, // Backward compatibility
-    conversationsRemaining: Math.floor(estimatedTokensRemaining / 1500),
   };
 }
 
