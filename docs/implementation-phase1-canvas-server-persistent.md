@@ -4,7 +4,7 @@
 
 This document provides a detailed, production-ready plan to upgrade the Canvas Server from in-memory storage to persistent PostgreSQL+Redis storage with comprehensive error handling, monitoring, and scalability features.
 
-**Prerequisites**: Complete the basic Canvas Server implementation first (see `implementation-phase1-canvas-server.md`)
+**Prerequisites**: Canvas Server is implemented (see `src/canvas-server` and `docs/canvas-server-protocol.md`)
 
 **Goal**: Add robust PostgreSQL+Redis persistence to the existing Canvas Server with enterprise-grade reliability
 
@@ -2335,7 +2335,7 @@ curl -X POST http://localhost:3002/api/admin/cleanup
 │  │              Unified Dashboards                         │    │
 │  │  • Canvas Server Metrics                                │    │
 │  │  • LLM Service Metrics                                  │    │
-│  │  • MCP Server Metrics                                   │    │
+│  │  • App API Metrics                                      │    │
 │  │  • Cross-service Analytics                              │    │
 │  └─────────────────────────────────────────────────────────┘    │
 └─────────────────────┬───────────────────────────────────────────┘
@@ -2352,7 +2352,7 @@ curl -X POST http://localhost:3002/api/admin/cleanup
         │             │             │
         ▼             ▼             ▼
 ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-│ Canvas Server │ │ LLM Service  │ │ MCP Server   │
+│ Canvas Server │ │ LLM Service  │ │ App API      │
 │ • /metrics   │ │ • /metrics   │ │ • /metrics   │
 │ • /health    │ │ • /health    │ │ • /health    │
 │ • Structured │ │ • Structured │ │ • Structured │
@@ -2488,9 +2488,9 @@ logger.info(`Room ${roomId} created by ${username}`);
 
 **Why Tracing Matters:**
 ```
-User Request → Canvas Server → LLM Service → MCP Server → Database
-     ↓              ↓              ↓           ↓           ↓
-   250ms         100ms         800ms       50ms        300ms
+User Request → Canvas Server → LLM Service → App API → Database
+     ↓              ↓              ↓           ↓         ↓
+   250ms         100ms         800ms       50ms      300ms
 ```
 
 **Implementation:**
@@ -2537,14 +2537,14 @@ await fetch('http://llm-service/api/generate', {
 - winston for structured logging
 - opentelemetry for tracing (future)
 
-// LLM Service (Python/FastAPI)
-// - prometheus_client
-// - structlog
+// LLM Service (Node/Express)
+// - prom-client
+// - pino/winston
 // - opentelemetry
 
-// MCP Server (Go/Rust)
-// - prometheus/client_golang
-// - logrus/zap
+// App API (Node/Express)
+// - prom-client
+// - pino/winston
 // - opentelemetry
 ```
 

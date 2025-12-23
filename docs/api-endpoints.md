@@ -648,7 +648,7 @@ curl -X POST http://localhost:3001/api/chat/execute \
 
 ## Related Documentation
 
-- [Architecture Plan](./architecture-plan.md) - Overall system design
+- [Architecture v2](./architecture-v2.md) - Overall system design
 - [Component Breakdown](./component-breakdown.md) - Detailed component specs
 - MCP Server Tools - Canvas manipulation API
 - OpenAI API Docs - https://platform.openai.com/docs

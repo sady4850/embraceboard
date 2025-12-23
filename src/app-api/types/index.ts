@@ -29,21 +29,13 @@ export interface SubscriptionInfo {
 export interface SubscriptionFeatures {
   hasExport: boolean;
   hasHistory: boolean;
-  canUseGPT4: boolean;
 }
 
 export interface QuotaInfo {
-  tokens: {
-    used: number;
-    limit: number;
-    remaining: number;
-    percentUsed: number;
-    conversationsRemaining: number;
-  };
-  aiMessages: {
-    used: number;
-    limit: number;
-    remaining: number;
+  cost: {
+    usedMilli: number;
+    limitMilli: number;
+    remainingMilli: number;
     percentUsed: number;
   };
 }
@@ -79,10 +71,9 @@ export interface UsageCheckRequest {
 export interface UsageCheckResponse {
   allowed: boolean;
   quota: {
-    tokensUsed: number;
-    tokensLimit: number;
-    tokensRemaining: number;
-    conversationsRemaining: number;
+    costUsedMilli: number;
+    costLimitMilli: number;
+    costRemainingMilli: number;
     period: string;
   };
 }
@@ -95,10 +86,10 @@ export interface UsageTrackRequest {
     sessionId?: string;
     model?: string;
     roomId?: string;
-    promptTokens?: number;
-    completionTokens?: number;
   };
-  costCents?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  costMilli?: number;
 }
 
 export interface UsageTrackResponse {

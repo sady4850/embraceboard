@@ -389,14 +389,18 @@ async function createSubscriptionFromPayment(
         userId,
         periodStart,
         periodEnd,
-        aiMessagesUsed: 0,
         aiTokensUsed: 0,
+        aiInputTokensUsed: 0,
+        aiOutputTokensUsed: 0,
+        aiCostUsedMilli: 0,
       },
       update: {
         periodStart,
         periodEnd,
-        aiMessagesUsed: 0,
         aiTokensUsed: 0,
+        aiInputTokensUsed: 0,
+        aiOutputTokensUsed: 0,
+        aiCostUsedMilli: 0,
       },
     });
 
@@ -452,8 +456,10 @@ async function handleSubscriptionRenewal(data: any, _payload: any) {
       data: {
         periodStart,
         periodEnd,
-        aiMessagesUsed: 0,
         aiTokensUsed: 0,
+        aiInputTokensUsed: 0,
+        aiOutputTokensUsed: 0,
+        aiCostUsedMilli: 0,
       },
     });
 
@@ -577,8 +583,10 @@ async function handleSubscriptionActive(data: any, payload: any) {
         userId,
         periodStart,
         periodEnd,
-        aiMessagesUsed: 0,
         aiTokensUsed: 0,
+        aiInputTokensUsed: 0,
+        aiOutputTokensUsed: 0,
+        aiCostUsedMilli: 0,
       },
       update: {
         // Don't reset quota on activation (payment.succeeded handles that)
@@ -631,8 +639,10 @@ async function handleSubscriptionRenewed(data: any, _payload: any) {
       data: {
         periodStart,
         periodEnd,
-        aiMessagesUsed: 0,
         aiTokensUsed: 0,
+        aiInputTokensUsed: 0,
+        aiOutputTokensUsed: 0,
+        aiCostUsedMilli: 0,
       },
     });
 

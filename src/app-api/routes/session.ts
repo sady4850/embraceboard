@@ -38,28 +38,19 @@ router.get("/", authenticateClerk, async (req: AuthenticatedRequest, res: Respon
     const features = {
       hasExport: config.tiers.pro.hasExport,
       hasHistory: config.tiers.pro.hasHistory,
-      canUseGPT4: config.tiers.pro.canUseGPT4,
     };
 
-    const tokensUsed = user.usageQuota?.aiTokensUsed || 0;
-    const messagesUsed = user.usageQuota?.aiMessagesUsed || 0;
+    // Cost is stored in millicents (1 = $0.001)
+    const costUsed = user.usageQuota?.aiCostUsedMilli || 0;
+    const costLimit = config.tiers.pro.monthlyCostLimitMilli;
+    const costRemaining = Math.max(0, costLimit - costUsed);
 
     const quota = {
-      tokens: {
-        used: tokensUsed,
-        limit: config.tiers.pro.tokensPerMonth,
-        remaining: Math.max(0, config.tiers.pro.tokensPerMonth - tokensUsed),
-        percentUsed: Math.round((tokensUsed / config.tiers.pro.tokensPerMonth) * 100),
-        conversationsRemaining: Math.max(
-          0,
-          Math.floor((config.tiers.pro.tokensPerMonth - tokensUsed) / 1500),
-        ),
-      },
-      aiMessages: {
-        used: messagesUsed,
-        limit: config.tiers.pro.aiMessages,
-        remaining: Math.max(0, config.tiers.pro.aiMessages - messagesUsed),
-        percentUsed: Math.round((messagesUsed / config.tiers.pro.aiMessages) * 100),
+      cost: {
+        usedMilli: costUsed,
+        limitMilli: costLimit,
+        remainingMilli: costRemaining,
+        percentUsed: Math.round((costUsed / costLimit) * 100),
       },
     };
 

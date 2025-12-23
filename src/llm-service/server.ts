@@ -13,7 +13,7 @@ const app = express();
 
 // Basic model config validation for planner/executor
 const plannerModel = process.env.OPENAI_RESPONSES_MODEL_PLAN || 'gpt-4o-mini';
-const executorModel = process.env.OPENAI_RESPONSES_MODEL_EXEC || 'gpt-4o';
+const executorModel = process.env.OPENAI_RESPONSES_MODEL_EXEC || 'gpt-5.1';
 
 // eslint-disable-next-line no-console
 console.log('[llm-service] Using planner model:', plannerModel);

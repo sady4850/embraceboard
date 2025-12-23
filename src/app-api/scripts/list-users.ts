@@ -22,8 +22,8 @@ async function listUsers() {
         },
         usageQuota: {
           select: {
-            aiMessagesUsed: true,
             aiTokensUsed: true,
+            aiCostUsedMilli: true,
           },
         },
         _count: {
@@ -62,7 +62,7 @@ async function listUsers() {
       }
 
       if (user.usageQuota) {
-        console.log(`   Usage: ${user.usageQuota.aiMessagesUsed} messages, ${user.usageQuota.aiTokensUsed} tokens`);
+        console.log(`   Usage: ${user.usageQuota.aiTokensUsed} tokens, $${(user.usageQuota.aiCostUsedMilli / 1000).toFixed(3)} spent`);
       }
 
       console.log(`   Usage Events: ${user._count.usageEvents}`);
