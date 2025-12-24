@@ -36,7 +36,21 @@ When asked to backup Memory Bank System files, you will copy the core context fi
 
 ## Project Overview
 
+EmbraceBoard is an AI-powered collaborative whiteboard combining Excalidraw with LLM intelligence.
 
+**Documentation:**
+- [README.md](./README.md) - Project overview, quick start, architecture
+- [docs/](./docs/) - API specs, architecture details, pending features
+
+**Services:**
+| Service | Port | Directory |
+|---------|------|-----------|
+| Frontend | 5173 | `src/frontend/canvas-chat/` |
+| LLM Service | 3001 | `src/llm-service/` |
+| Canvas Server | 3002 | `src/canvas-server/` |
+| App API | 8787 | `src/app-api/` |
+
+Each service has its own README with setup instructions.
 
 ## ALWAYS START WITH THESE COMMANDS FOR COMMON TASKS
 

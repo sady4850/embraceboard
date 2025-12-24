@@ -1,55 +1,182 @@
-# EmbraceBoard LLM Service (Responses API)
+# EmbraceBoard LLM Service
 
-A lightweight Node/TypeScript Express service that fronts the OpenAI Responses API with Clerk auth, SSE streaming, and in‑memory session/stream state.
+LLM chat service with streaming, planning, native tools, and RAG integration.
 
-## Scripts
+## Features
 
-- Dev: `yarn dev` (auto‑reload)
-- Build: `yarn build`
+- **Two-Phase Chat**: Planning step selects tools, execution step streams response
+- **SSE Streaming**: Real-time token streaming via Server-Sent Events
+- **Native Tools**: Flowcharts, mindmaps, element listing, canvas snapshots
+- **RAG Pipeline**: Document ingestion, embeddings, semantic search
+- **Session Management**: In-memory conversation history
+- **Bot Client**: Socket.io connection to canvas-server for live element data
+
+## Quick Start
+
+```bash
+# Install dependencies
+yarn install
+
+# Configure environment
+cp .env.example .env
+# Edit .env with your API keys
+
+# Development (auto-reload)
+yarn dev
+
+# Production
+yarn build && yarn start
+```
+
+## API Endpoints
+
+### Health
+- `GET /health` - Service health check
+- `GET /ready` - Readiness check
+
+### Chat (Protected - Clerk Auth)
+- `POST /v1/chat/plan` - Generate execution plan with tool selection
+- `POST /v1/chat/exec/stream/init` - Initialize streaming execution
+- `GET /v1/chat/exec/stream/:streamId` - SSE stream (query param auth)
+- `DELETE /v1/chat/exec/stream/:streamId` - Cancel stream
+- `GET /v1/chat/history/:sessionId` - Get conversation history
+
+### AI Bot (Protected)
+- `POST /v1/ai/register` - Register AI bot for a room
+- `GET /v1/ai/status` - Get bot status
+
+### RAG (Protected)
+- `POST /v1/rag/ingest` - Ingest document chunks
+- `POST /v1/rag/embed-missing` - Start embedding job
+- `GET /v1/rag/embed-status/:jobId` - Check job status
+- `GET /v1/rag/embed-events/:jobId` - SSE for job progress
+- `POST /v1/rag/search` - Semantic search
+- `GET /v1/rag/doc/:id/status` - Document status
+
+### Internal (Token Auth)
+- `POST /internal/bot/:roomId/list-elements` - List canvas elements
+- `POST /internal/bot/:roomId/snapshot` - Get canvas snapshot
+
+## Environment Variables
+
+### Required
+```bash
+OPENAI_API_KEY=           # OpenAI API key
+CLERK_SECRET_KEY=         # Clerk authentication
+STREAM_TOKEN_SECRET=      # JWT secret for stream tokens (openssl rand -hex 32)
+```
+
+### OpenAI Configuration
+```bash
+OPENAI_RESPONSES_MODEL_EXEC=gpt-4o      # Execution model
+OPENAI_RESPONSES_MODEL_PLAN=gpt-4o-mini # Planning model
+OPENAI_MAX_OUTPUT_TOKENS=4096           # Max output tokens
+EXECUTOR_DEFAULT_REASONING_MODE=none    # Reasoning effort (none/low/medium/high)
+```
+
+### Planning
+```bash
+PLANNER_ENABLED=true                    # Enable planning step
+PLANNER_USE_HISTORY=true                # Include conversation history
+PLANNER_MAX_HISTORY_MESSAGES=20         # History truncation limit
+```
+
+### Server
+```bash
+PORT=3001                               # Server port
+NODE_ENV=development                    # Environment
+FRONTEND_URL=http://localhost:5173      # CORS origin
+LOG_LEVEL=info                          # Logging level
+```
+
+### Canvas Integration
+```bash
+CANVAS_SERVER_URL=http://localhost:3002 # Canvas server URL
+INTERNAL_API_TOKEN=                     # Token for internal API calls
+```
+
+### RAG (Optional)
+```bash
+DATABASE_URL=postgresql://...           # PostgreSQL with pgvector
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+RAG_EMBEDDING_BATCH_SIZE=20
+```
+
+### Snapshots
+```bash
+SNAPSHOT_TTL_SECONDS=300                # Snapshot cache TTL
+SNAPSHOT_MAX_SIZE_BYTES=5242880         # Max snapshot size (5MB)
+SNAPSHOT_DUMP_ENABLED=false             # Debug: dump snapshots to disk
+```
+
+## Architecture
+
+### Chat Flow
+
+```
+1. POST /v1/chat/plan
+   └─> Select tools based on message + history
+   └─> Returns: { tools: [...], explanation: "..." }
+
+2. POST /v1/chat/exec/stream/init
+   └─> Initialize stream with plan
+   └─> Returns: { streamId: "...", accessToken: "..." }
+
+3. GET /v1/chat/exec/stream/:streamId?access_token=...
+   └─> SSE stream with tokens and tool executions
+   └─> Events: token, tool_call, tool_result, done, error
+```
+
+### Native Tools
+
+| Tool | Description |
+|------|-------------|
+| `list_elements` | List canvas elements with filtering |
+| `get_viewport_snapshot` | Capture current viewport |
+| `get_canvas_snapshot` | Capture entire canvas |
+| `get_selection_snapshot` | Capture selected elements |
+| `create_flowchart` | Create flowchart from description |
+| `create_mindmap` | Create mindmap from description |
+| `search_documents` | RAG search over uploaded documents |
+
+### Bot Client
+
+The service connects to canvas-server via Socket.io to receive live element updates:
+
+```
+Frontend → POST /v1/ai/register → Bot joins room via Socket.io
+                                 └─> Receives encrypted scene updates
+                                 └─> Maintains element mirror for tools
+```
+
+## Development
+
+### Scripts
+```bash
+yarn dev          # Development with auto-reload
+yarn build        # Build TypeScript
+yarn start        # Start production server
+yarn lint         # Run linter
+yarn typecheck    # TypeScript check
+```
+
+### Testing
+```bash
+# Health check
+curl http://localhost:3001/health
+
+# Chat (requires Clerk JWT)
+curl -X POST http://localhost:3001/v1/chat/plan \
+  -H "Authorization: Bearer <clerk-jwt>" \
+  -H "Content-Type: application/json" \
+  -d '{"sessionId":"test","message":"Hello"}'
+```
+
+## Deployment
+
+### Railway
+- Root directory: `src/llm-service`
+- Build: `yarn install && yarn build`
 - Start: `yarn start`
 
-## Env
-
-Copy `.env.example` to `.env` and fill required keys.
-
-### Environment Variables
-
-**OpenAI Configuration:**
-- `OPENAI_API_KEY` - OpenAI API key (required)
-- `OPENAI_RESPONSES_MODEL_EXEC` - Model for execution (default: gpt-5.1)
-- `OPENAI_RESPONSES_MODEL_PLAN` - Model for planning (default: gpt-4o-mini)
-- `OPENAI_MAX_OUTPUT_TOKENS` - Maximum output tokens (default: 4096)
-- `EXECUTOR_DEFAULT_REASONING_MODE` - Override executor reasoning effort (`none`/`low`/`medium`/`high`, default: `none`)
-- `OPENAI_PROMPT_CACHE_RETENTION` (optional) - Prompt cache retention for Responses API (`short` | `long` | `24h`)
-
-**Planning Configuration:**
-- `PLANNER_ENABLED` (default: `true`) - Enable/disable planning step
-- `PLANNER_USE_HISTORY` (default: `true`) - Include conversation history in planning
-- `PLANNER_MAX_HISTORY_MESSAGES` (default: `20`) - Maximum history messages to include
-
-**Authentication:**
-- `CLERK_SECRET_KEY` - Clerk secret key (required)
-- `STREAM_TOKEN_SECRET` - JWT secret for stream tokens (required)
-
-**Server:**
-- `PORT` (default: `3001`) - Server port
-- `NODE_ENV` (default: `development`) - Environment
-- `FRONTEND_URL` - CORS origin URL
-
-**Snapshots / Scene Mirror:**
-- `SNAPSHOT_TTL_SECONDS` (default: `300`) - How long cached snapshots stay fresh
-- `SNAPSHOT_MAX_PER_ROOM_BYTES` (default: `10485760`) - Per-room memory cap for all snapshots
-- `SNAPSHOT_MAX_SIZE_BYTES` (default: `153600`) - Max allowed single snapshot payload (150KB)
-- `SNAPSHOT_DUMP_ENABLED` (default: `false`) - If `true`, dump snapshots to `./logs/snapshots` at repo root (dev only; includes base64 payloads)
-- `SNAPSHOT_DUMP_DIR` (optional) - Override dump directory (default: repo-root `logs/snapshots`)
-
-## Routes
-
-- Public: `GET /health`, `GET /ready`
-- Protected: `/v1/chat/plan`, `/v1/chat/exec/stream/init`, `/v1/chat/history/:sessionId`
-- Stream: `GET /v1/chat/exec/stream/:streamId?access_token=...`, `DELETE /v1/chat/exec/stream/:streamId`
-
-## Notes
-
-- This service uses in‑memory storage and is not horizontally scalable.
-- SSE endpoint uses a short‑lived query token (`aud=llm-sse`).
+Set all required environment variables in Railway dashboard.
