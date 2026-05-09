@@ -32,13 +32,19 @@ cp src/canvas-server/.env.example src/canvas-server/.env
 ( cd src/canvas-server && yarn install )
 ( cd src/frontend/canvas-chat && yarn install )
 
-# 4. Start the services (4 terminals)
-( cd src/app-api      && yarn dev )   # http://localhost:8787
-( cd src/llm-service  && yarn dev )   # http://localhost:3001
-./scripts/canvas-stack-start.sh       # canvas-server :3002 + frontend :5173
+# 4. Start the whole stack (canvas-server + llm-service + app-api + frontend)
+./scripts/canvas-stack-start.sh
 ```
 
 Open `http://localhost:5173` and start drawing. The build runs as a single local user with no auth — bring your own auth in front if you deploy this.
+
+Each service runs in the background and logs to `logs/`. Useful follow-up commands:
+
+```bash
+./scripts/canvas-stack-status.sh   # who's up
+./scripts/canvas-stack-stop.sh     # stop everything
+./scripts/canvas-stack-restart.sh  # full restart
+```
 
 ## Architecture
 
