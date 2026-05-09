@@ -1,0 +1,17 @@
+# Reviewed and accepted historical findings.
+# All three matches are in commits that pre-date the OSS publish prep
+# work; the values they reference are no longer present in any current
+# file and have been superseded.
+#
+# Format: <commit>:<file>:<rule>:<line>
+
+# INTERNAL_API_TOKEN throwaway hex used only in .env.example (never the
+# live token). Replaced with an empty placeholder in Phase 2 of the OSS
+# cleanup.
+4a225b8be646547fbc9240a760c5f32e626c98de:src/llm-service/.env.example:generic-api-key:52
+
+# Clerk publishable key (pk_test_*). Clerk publishable keys are designed
+# to be shipped to browsers and are not secrets. Removed from scripts in
+# Phase 5 of the OSS cleanup.
+f39b74b7ac0be9c6cea7facb02f4656ca64a4797:scripts/canvas-stack-start.sh:generic-api-key:13
+f39b74b7ac0be9c6cea7facb02f4656ca64a4797:scripts/canvas-stack-restart.sh:generic-api-key:9

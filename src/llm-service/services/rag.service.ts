@@ -123,11 +123,13 @@ class JobManager {
 export const jobManager = new JobManager();
 
 // ============================================
-// User Helper (Map Clerk ID to User.id)
+// User Helper
 // ============================================
 
 /**
- * Ensure user record exists and return User.id for FK relationships
+ * Ensure user record exists and return User.id for FK relationships.
+ * The clerkUserId column is retained as the unique external user key
+ * (historical name; for OSS deployments this is typically "local-user").
  */
 async function ensureUserRecord(clerkUserId: string): Promise<string> {
   let user = await prismaClient.user.findUnique({
@@ -135,11 +137,10 @@ async function ensureUserRecord(clerkUserId: string): Promise<string> {
   });
 
   if (!user) {
-    // Create user if doesn't exist (matches app-api behavior)
     user = await prismaClient.user.create({
       data: {
         clerkUserId,
-        email: `${clerkUserId}@clerk.placeholder`, // Placeholder, should be updated by app-api
+        email: `${clerkUserId}@embraceboard.local`,
       },
     });
   }
