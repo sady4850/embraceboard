@@ -1,16 +1,44 @@
 # EmbraceBoard
 
-AI-powered collaborative whiteboard combining Excalidraw with LLM intelligence.
+AI-powered collaborative whiteboard built on top of Excalidraw, with an LLM that can read and manipulate the canvas.
 
-## Overview
+## Features
 
-EmbraceBoard is a collaborative whiteboard that integrates AI capabilities directly into the canvas experience. Features include:
+- **Real-time collaboration** — multi-user canvas editing over WebSocket
+- **Context-aware AI chat** — the LLM sees what's on the canvas and can manipulate elements
+- **Native tools** — flowcharts, mindmaps, snapshots, element listing
+- **Document RAG** — upload PDFs/text, get cited Q&A on the canvas
 
-- **Real-time Collaboration**: Multi-user canvas editing via WebSocket
-- **Context-Aware AI Chat**: LLM sees canvas content and can manipulate elements
-- **Native Tools**: Flowcharts, mindmaps, element listing, snapshots
-- **RAG Integration**: Upload documents for AI-assisted Q&A with citations
-- **Subscriptions & Billing**: Usage tracking and quota management
+## Quickstart
+
+Requirements: Node.js 18+, Yarn, Docker (for Postgres), an OpenAI API key.
+
+```bash
+git clone --recurse-submodules https://github.com/sady4850/embraceboard.git
+cd embraceboard
+
+# 1. Start Postgres + pgvector
+docker compose up -d
+
+# 2. Configure env files (only OPENAI_API_KEY needs a real value)
+cp src/app-api/.env.example       src/app-api/.env
+cp src/llm-service/.env.example   src/llm-service/.env
+cp src/canvas-server/.env.example src/canvas-server/.env
+# edit src/llm-service/.env and set OPENAI_API_KEY=...
+
+# 3. Install deps and migrate the database
+( cd src/app-api       && yarn install && yarn db:migrate dev --name init && yarn db:seed )
+( cd src/llm-service   && yarn install )
+( cd src/canvas-server && yarn install )
+( cd src/frontend/canvas-chat && yarn install )
+
+# 4. Start the services (4 terminals)
+( cd src/app-api      && yarn dev )   # http://localhost:8787
+( cd src/llm-service  && yarn dev )   # http://localhost:3001
+./scripts/canvas-stack-start.sh       # canvas-server :3002 + frontend :5173
+```
+
+Open `http://localhost:5173` and start drawing. The build runs as a single local user with no auth — bring your own auth in front if you deploy this.
 
 ## Architecture
 
@@ -24,9 +52,9 @@ EmbraceBoard is a collaborative whiteboard that integrates AI capabilities direc
          │ WebSocket          │ REST/SSE           │ REST
          ▼                    ▼                    ▼
 ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐
-│  Canvas Server  │  │   LLM Service   │  │    App API      │
-│   (Socket.io)   │  │   (Streaming)   │  │  (Prisma/PG)    │
-│   Port 3002     │  │   Port 3001     │  │   Port 8787     │
+│  Canvas Server  │  │   LLM Service   │  │     App API     │
+│   (Socket.io)   │  │   (Streaming)   │  │   (Prisma/PG)   │
+│   Port 3002     │  │   Port 3001     │  │    Port 8787    │
 └─────────────────┘  └─────────────────┘  └─────────────────┘
                               │                    │
                               │ OpenAI             │ PostgreSQL
@@ -37,95 +65,55 @@ EmbraceBoard is a collaborative whiteboard that integrates AI capabilities direc
                      └─────────────────┘  └─────────────────┘
 ```
 
-## Quick Start
+| Service | Port | Source |
+|---------|------|--------|
+| Frontend | 5173 | `src/frontend/canvas-chat/` (git submodule) |
+| LLM Service | 3001 | `src/llm-service/` |
+| Canvas Server | 3002 | `src/canvas-server/` |
+| App API | 8787 | `src/app-api/` |
 
-### Prerequisites
-- Node.js 18+
-- Yarn
-- PostgreSQL (for app-api)
-
-### Development
-
-```bash
-# Clone and install
-git clone <repo>
-cd embraceboard
-
-# Start Canvas Server + Frontend
-./scripts/canvas-stack-start.sh
-
-# Start LLM Service (separate terminal)
-cd src/llm-service
-cp .env.example .env  # Configure OPENAI_API_KEY, CLERK_SECRET_KEY
-yarn install && yarn dev
-
-# Start App API (separate terminal)
-cd src/app-api
-cp .env.example .env  # Configure DATABASE_URL, CLERK_SECRET_KEY
-yarn install && yarn db:generate && yarn db:migrate && yarn dev
-```
-
-### URLs
-
-| Service | URL |
-|---------|-----|
-| Frontend | http://localhost:5173 |
-| LLM Service | http://localhost:3001 |
-| Canvas Server | http://localhost:3002 |
-| App API | http://localhost:8787 |
+See [docs/architecture-v2.md](docs/architecture-v2.md) for the deep dive.
 
 ## Project Structure
 
 ```
 embraceboard/
+├── docker-compose.yml         # Postgres + pgvector
 ├── src/
-│   ├── frontend/canvas-chat/   # Excalidraw-based frontend
-│   ├── llm-service/            # LLM chat, streaming, tools, RAG
-│   ├── app-api/                # Subscriptions, billing, usage
-│   └── canvas-server/          # Real-time collaboration
-├── scripts/                    # Operational scripts
-├── docs/                       # Architecture & API docs
-└── logs/                       # Centralized logs
+│   ├── frontend/canvas-chat/  # Excalidraw fork with chat panel (submodule)
+│   ├── llm-service/           # LLM chat, streaming, tools, RAG
+│   ├── app-api/               # User + RAG document persistence
+│   └── canvas-server/         # Real-time collaboration
+├── scripts/                   # Operational scripts
+└── docs/                      # Architecture & API docs
 ```
 
 ## Services
 
 ### Canvas Server (`src/canvas-server`)
-Real-time collaboration backend using Socket.io.
-- Room management with in-memory storage
-- End-to-end encryption passthrough
-- Health/metrics endpoints
+Real-time collaboration over Socket.io. In-memory rooms, end-to-end encryption passthrough, health/metrics endpoints.
 
 ### LLM Service (`src/llm-service`)
-LLM chat with streaming responses and native tools.
-- Planning + execution architecture
-- Native function tools (flowcharts, mindmaps, snapshots)
-- RAG document search
-- Session management
+Streaming LLM chat with a planning + execution architecture. Native function tools for flowcharts, mindmaps, and canvas snapshots. RAG search over uploaded documents.
 
 ### App API (`src/app-api`)
-Business logic and data persistence.
-- User subscription management
-- Usage quota tracking
-- Billing webhooks (Paddle)
-- Clerk authentication
+User and RAG document persistence (Prisma + PostgreSQL with pgvector).
 
 ### Frontend (`src/frontend/canvas-chat`)
-Excalidraw fork with chat panel integration.
-- Real-time canvas collaboration
-- AI chat with streaming
-- Document upload for RAG
-- Tool execution visualization
+Excalidraw fork with the chat panel integration. Lives in its own repo as a submodule.
 
 ## Configuration
 
-Each service has its own `.env.example` with required variables:
+Each service has its own `.env.example`. The only value you must set is `OPENAI_API_KEY` in `src/llm-service/.env`. Everything else has a sensible default that matches `docker-compose.yml`.
 
-- **llm-service**: `OPENAI_API_KEY`, `CLERK_SECRET_KEY`, planning/execution models
-- **app-api**: `DATABASE_URL`, `CLERK_SECRET_KEY`, payment provider keys
-- **canvas-server**: `FRONTEND_URL`, `PORT`
+For service-to-service auth, generate a shared `INTERNAL_API_KEY`:
 
-See individual service READMEs for details:
+```bash
+openssl rand -hex 32   # paste into both src/app-api/.env and src/llm-service/.env
+```
+
+Per-service detail:
+
 - [src/llm-service/README.md](src/llm-service/README.md)
 - [src/app-api/README.md](src/app-api/README.md)
 - [src/canvas-server/README.md](src/canvas-server/README.md)
@@ -138,25 +126,21 @@ See individual service READMEs for details:
 ./scripts/canvas-stack-stop.sh     # Stop both
 ./scripts/canvas-stack-restart.sh  # Restart both
 
-# Canvas Server only
-./scripts/canvas-server-start.sh   # Production mode
-./scripts/canvas-server-dev.sh     # Development (auto-reload)
-./scripts/canvas-server-status.sh  # Check status
-./scripts/canvas-server-logs.sh    # View logs
+# Individual services
+./scripts/app-api-start.sh         ./scripts/app-api-stop.sh
+./scripts/llm-service-start.sh     ./scripts/llm-service-stop.sh
+./scripts/canvas-server-start.sh   ./scripts/canvas-server-stop.sh
 ```
+
+## Auth
+
+This repo ships **without** an auth layer — every request runs as a single `local-user`. Suitable for local self-hosting and single-user deployments. If you deploy publicly, put a reverse proxy with auth (Cloudflare Access, Authelia, oauth2-proxy, your own Clerk integration, etc.) in front of the services.
 
 ## Documentation
 
-See the [docs/](docs/) directory for:
-- [Architecture](docs/architecture-v2.md) - System design
-- [API Endpoints](docs/api-endpoints.md) - API specifications
-- [Canvas Protocol](docs/canvas-server-protocol.md) - WebSocket protocol
-
-## Deployment
-
-Services are configured for Railway.app deployment:
-- Each service has `railway.json` configuration
-- See [docs/railway-deployment-guide.md](docs/railway-deployment-guide.md)
+- [docs/architecture-v2.md](docs/architecture-v2.md) — system design
+- [docs/api-endpoints.md](docs/api-endpoints.md) — API specifications
+- [docs/canvas-server-protocol.md](docs/canvas-server-protocol.md) — WebSocket protocol
 
 ## License
 
