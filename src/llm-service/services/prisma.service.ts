@@ -1,10 +1,20 @@
 /**
  * Prisma Service for llm-service
  *
- * Uses the shared Prisma client package generated from app-api's schema.
- * This avoids schema drift and keeps a single source of truth for models/migrations.
+ * The Prisma client is generated from src/app-api/prisma/schema.prisma
+ * (via the `db:generate` / `postinstall` scripts) so both services share
+ * a single source of truth for the database schema.
  */
 
-import { getPrismaClient } from '@sady4850/prisma-client';
+import { PrismaClient } from '@prisma/client';
+
+let client: PrismaClient | undefined;
+
+export function getPrismaClient(): PrismaClient {
+  if (!client) {
+    client = new PrismaClient();
+  }
+  return client;
+}
 
 export const prismaClient = getPrismaClient();

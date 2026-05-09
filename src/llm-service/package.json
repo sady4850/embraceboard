@@ -5,9 +5,11 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "nodemon --exec ts-node server.ts",
-    "build": "npx prisma@5.22.0 generate --schema ./node_modules/@sady4850/prisma-client/schema.prisma && tsc",
+    "build": "yarn db:generate && tsc",
     "start": "node dist/server.js",
     "lint": "tsc --noEmit",
+    "db:generate": "mkdir -p prisma && cp ../app-api/prisma/schema.prisma prisma/schema.prisma && prisma generate --schema prisma/schema.prisma",
+    "postinstall": "yarn db:generate",
     "test:planner": "ts-node ./tests/planning.service.test.ts",
     "test:runner": "ts-node ./tests/responses-runner.test.ts"
   },
@@ -15,7 +17,7 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "@sady4850/prisma-client": "^0.1.1",
+    "@prisma/client": "5.22.0",
     "cors": "^2.8.5",
     "dagre": "^0.8.5",
     "dotenv": "^17.2.3",
@@ -35,6 +37,7 @@
     "@types/jsonwebtoken": "^9.0.5",
     "@types/node": "^20.11.17",
     "nodemon": "^3.1.10",
+    "prisma": "5.22.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.4.5"
   }
