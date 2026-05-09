@@ -2,7 +2,6 @@ import express, { Express, Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { clerkMiddleware } from "@clerk/express";
 import { PrismaClient } from "@prisma/client";
 import { config, validateConfig, normalizeOrigin } from "./config";
 import { errorHandler } from "./middleware/error-handler";
@@ -88,14 +87,6 @@ const apiLimiter = rateLimit({
 // Body parsing middleware - reduced limits to prevent DoS
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
-
-// Clerk authentication middleware (makes auth context available globally)
-app.use(
-  clerkMiddleware({
-    publishableKey: config.clerk.publishableKey,
-    secretKey: config.clerk.secretKey,
-  }),
-);
 
 // Health check endpoint - minimal public info
 app.get("/health", (_req: Request, res: Response) => {

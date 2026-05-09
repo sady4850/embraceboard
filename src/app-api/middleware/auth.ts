@@ -1,25 +1,25 @@
 import { Response, NextFunction } from "express";
-import { requireAuth } from "@clerk/express";
 import { config } from "../config";
 import { AuthenticatedRequest } from "../types";
 
+const LOCAL_USER_ID = "local-user";
+
 /**
- * Middleware to authenticate requests using Clerk JWT tokens
- * Uses Clerk's built-in authentication middleware
- * Expects Authorization header: "Bearer <token>"
- *
- * After authentication, req.auth will contain:
- * - userId: Clerk user ID
- * - sessionId: Clerk session ID
+ * No-op auth middleware for the OSS build.
+ * Injects a fixed local user so downstream code can rely on req.auth.userId.
  */
-export const authenticateClerk = requireAuth();
+export function authenticateClerk(
+  req: AuthenticatedRequest,
+  _res: Response,
+  next: NextFunction,
+) {
+  req.auth = { userId: LOCAL_USER_ID, sessionId: "local" };
+  next();
+}
 
 /**
  * Middleware to authenticate internal service-to-service requests
  * Expects Authorization header: "Bearer <internal-api-key>"
- *
- * Note: In production, INTERNAL_API_KEY is required by config validation.
- * If somehow missing at runtime, fail closed (unauthorized) rather than 500.
  */
 export function authenticateInternal(
   req: AuthenticatedRequest,
@@ -27,7 +27,6 @@ export function authenticateInternal(
   next: NextFunction,
 ) {
   try {
-    // Get token from Authorization header
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({
@@ -36,10 +35,8 @@ export function authenticateInternal(
       });
     }
 
-    const token = authHeader.substring(7); // Remove "Bearer " prefix
+    const token = authHeader.substring(7);
 
-    // If internal API key is not configured (shouldn't happen in prod due to validation)
-    // or token doesn't match, fail closed with generic unauthorized error
     if (!config.internalApiKey || token !== config.internalApiKey) {
       return res.status(403).json({
         error: "Forbidden",

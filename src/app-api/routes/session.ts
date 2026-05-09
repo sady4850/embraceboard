@@ -7,30 +7,28 @@ const router = Router();
 
 /**
  * GET /api/session
- * Returns current user session.
+ * Returns the current user session.
+ * In the OSS build the user is auto-provisioned on first access.
  */
 router.get("/", authenticateClerk, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const clerkUserId = req.auth!.userId;
 
-    const user = await prisma.user.findUnique({
+    const user = await prisma.user.upsert({
       where: { clerkUserId },
+      update: {},
+      create: {
+        clerkUserId,
+        email: `${clerkUserId}@embraceboard.local`,
+        displayName: clerkUserId === 'local-user' ? 'Local User' : null,
+      },
     });
 
-    if (!user) {
-      return res.status(404).json({
-        error: "Not Found",
-        message: "User not found",
-      });
-    }
-
-    const session = {
+    return res.status(200).json({
       userId: user.id,
       email: user.email,
       displayName: user.displayName,
-    };
-
-    return res.status(200).json(session);
+    });
   } catch (error) {
     console.error("Session error:", error);
     return res.status(500).json({

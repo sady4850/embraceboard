@@ -2,6 +2,8 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+const LOCAL_USER_ID = 'local-user';
+
 async function main() {
   console.log('🌱 Seeding database...');
 
@@ -12,6 +14,17 @@ async function main() {
     console.error('✗ Database connection failed:', error);
     throw error;
   }
+
+  await prisma.user.upsert({
+    where: { clerkUserId: LOCAL_USER_ID },
+    update: {},
+    create: {
+      clerkUserId: LOCAL_USER_ID,
+      email: 'local@embraceboard.local',
+      displayName: 'Local User',
+    },
+  });
+  console.log(`✓ Local user ensured (clerkUserId=${LOCAL_USER_ID})`);
 
   console.log('✓ Database seeded successfully');
 }

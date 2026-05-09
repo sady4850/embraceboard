@@ -1,18 +1,18 @@
 import { Request, Response, NextFunction } from 'express';
 
-export function attachUserId(req: Request, res: Response, next: NextFunction) {
-  const auth = (req as any).auth;
-  const userId = (typeof auth === 'function' ? auth()?.userId : auth?.userId) as string | undefined;
-  if (!userId) {
-    return res.status(401).json({
-      success: false,
-      code: 'MISSING_TOKEN',
-      error: 'User not authenticated',
-      requestId: (req as any).id
-    });
-  }
+const LOCAL_USER_ID = 'local-user';
 
-  // Check user whitelist if configured
+/**
+ * No-op auth middleware for the OSS build.
+ * Attaches a fixed local user ID so downstream code can rely on req.userId.
+ *
+ * The optional ALLOWED_USER_IDS env var is preserved as a defense-in-depth
+ * gate (e.g., when self-hosters wire up their own auth in front).
+ */
+export function attachUserId(req: Request, res: Response, next: NextFunction) {
+  const userId = LOCAL_USER_ID;
+
+  // Optional whitelist (kept for users who layer their own auth on top)
   const allowedUserIds = process.env.ALLOWED_USER_IDS?.trim();
   if (allowedUserIds) {
     const whitelist = allowedUserIds.split(',').map(id => id.trim()).filter(id => id.length > 0);
@@ -20,7 +20,7 @@ export function attachUserId(req: Request, res: Response, next: NextFunction) {
       return res.status(403).json({
         success: false,
         code: 'ACCESS_RESTRICTED',
-        error: 'Access to this service is currently restricted. Please contact support.',
+        error: 'Access to this service is currently restricted.',
         requestId: (req as any).id
       });
     }
@@ -29,4 +29,3 @@ export function attachUserId(req: Request, res: Response, next: NextFunction) {
   (req as any).userId = userId;
   next();
 }
-
