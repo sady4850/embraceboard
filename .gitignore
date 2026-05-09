@@ -27,3 +27,6 @@ typescript
 
 # Cursor IDE
 .cursor/
+
+# Generated Prisma artifacts (llm-service copies the schema from app-api at install time)
+src/llm-service/prisma/
