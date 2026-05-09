@@ -16,7 +16,6 @@ import {
   SnapshotTooLargeError,
   RoomLimitExceededError,
 } from '../services/scene-mirror.service';
-import { trackUsage, checkQuota } from '../services/usage-tracking.service';
 
 const chatRouter = Router();
 const chatStreamRouter = Router();
@@ -49,9 +48,6 @@ chatRouter.post('/plan', validateRequest(PlanRequestSchema), async (req: Request
   }
 
   try {
-    // Check quota before planning
-    await checkQuota(userId);
-
     // Use provided history or fetch from session manager, with truncation
     const conversationHistory = useHistory
       ? (history || sessionManager.getMessages(userId, sessionId).slice(-maxHistory).map((m) => ({
@@ -84,29 +80,11 @@ chatRouter.post('/plan', validateRequest(PlanRequestSchema), async (req: Request
       timestamp: userMessageTimestamp,
     });
 
-    const { planId, plan, modelUsed, droppedTools, usage } = await planMessage(message, {
+    const { planId, plan, modelUsed, droppedTools } = await planMessage(message, {
       plannerModel,
       history: conversationHistory
     });
     const latency = Date.now() - startTime;
-
-    // Track usage (fire-and-forget)
-    if (usage) {
-      trackUsage({
-        userId,
-        model: modelUsed,
-        usage: {
-          input_tokens: usage.input_tokens,
-          output_tokens: usage.output_tokens,
-          total_tokens: usage.total_tokens,
-        },
-        metadata: {
-          phase: 'planning',
-          sessionId,
-          // planId not available in trackUsage params but could be added to metadata
-        },
-      }).catch(err => console.error('Failed to track planning usage:', err));
-    }
 
     logPlannerModel(modelUsed, requestId);
     logPlannerLatency(latency, requestId);
@@ -126,9 +104,6 @@ chatRouter.post('/plan', validateRequest(PlanRequestSchema), async (req: Request
         details: { message: error.message, ...(error.details || {}) },
       });
     }
-    if ((error as Error).message === 'Quota exceeded') {
-      return sendQuotaExceeded(res, requestId);
-    }
     throw error;
   }
 });
@@ -140,15 +115,6 @@ function logMetric(entry: Record<string, unknown>) {
       ...entry,
     }),
   );
-}
-
-function sendQuotaExceeded(res: Response, requestId: string) {
-  return res.status(403).json({
-    success: false,
-    code: 'QUOTA_EXCEEDED',
-    error: 'Monthly AI token quota exceeded. Please upgrade your plan or wait for the next billing cycle.',
-    requestId,
-  });
 }
 
 function logPlannerModel(model: string, requestId: string) {
@@ -293,16 +259,6 @@ function resolveReasoningMode(planReasoningMode?: ReasoningMode | null): { mode:
 chatRouter.post('/exec/stream/init', async (req: Request, res: Response) => {
   const userId = (req as any).userId as string;
   const requestId = (req as any).id;
-
-  try {
-    await checkQuota(userId);
-  } catch (error: any) {
-    if (error.message === 'Quota exceeded') {
-      return sendQuotaExceeded(res, requestId);
-    }
-    // Log other errors but allow to proceed (fail-open logic handled in checkQuota but re-thrown)
-    console.warn('[StreamInit] Quota check error:', error);
-  }
 
   const parsed = ExecuteRequestSchema.safeParse(req.body || {});
   if (!parsed.success) {
@@ -613,23 +569,6 @@ chatStreamRouter.get('/:streamId', requireStreamToken, acquireStreamSlot, async 
           const reasoningTokens =
             (normalizedUsage as any).reasoning_tokens ??
             (normalizedUsage as any).output_tokens_details?.reasoning_tokens;
-            
-          // Track usage (fire-and-forget)
-          trackUsage({
-            userId,
-            model: executorModelName,
-            usage: {
-              input_tokens: inputTokens,
-              output_tokens: outputTokens,
-              total_tokens: totalTokens,
-            },
-            metadata: {
-              phase: 'execution',
-              sessionId,
-              responseId,
-              streamId,
-            },
-          }).catch(err => console.error('Failed to track execution usage:', err));
 
           logMetric({
             metric: 'executor.usage',

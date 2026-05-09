@@ -21,8 +21,6 @@ import type {
   EmbeddingResponse,
 } from '../types/rag';
 
-import { trackUsage, checkQuota } from './usage-tracking.service';
-
 // ============================================
 // Configuration
 // ============================================
@@ -314,39 +312,9 @@ async function processEmbeddings(
         break;
       }
 
-      // Check quota before processing batch
-      try {
-        await checkQuota(userId);
-      } catch (error: any) {
-        if (error.message === 'Quota exceeded') {
-          // Fail the job if quota exceeded
-          throw new Error('Monthly AI token quota exceeded. Cannot embed document.');
-        }
-        // Log other errors but proceed (fail-open)
-        console.warn('Quota check failed during embedding:', error);
-      }
-
       // Generate embeddings for batch
       const texts = batch.map((c) => c.content);
-      const { embeddings, usage } = await generateEmbeddings(texts);
-
-      // Track usage
-      if (usage) {
-        trackUsage({
-          userId,
-          model: EMBEDDING_MODEL,
-          usage: {
-            input_tokens: usage.prompt_tokens,
-            output_tokens: 0, // Embeddings have no output tokens
-            total_tokens: usage.total_tokens,
-          },
-          metadata: {
-            phase: 'execution', // Using 'execution' for background jobs
-            jobId: job.id,
-            documentId: job.documentId,
-          },
-        }).catch(err => console.error('Failed to track embedding usage:', err));
-      }
+      const { embeddings } = await generateEmbeddings(texts);
 
       // Update chunks with embeddings in database (use raw SQL for vector type)
       for (let idx = 0; idx < batch.length; idx++) {
@@ -400,25 +368,8 @@ export async function search(
   const userId = await ensureUserRecord(clerkUserId);
 
   // Generate embedding for query
-  const { embeddings: queryEmbedding, usage } = await generateEmbeddings([query]);
+  const { embeddings: queryEmbedding } = await generateEmbeddings([query]);
   const embeddingVector = `[${queryEmbedding[0].join(',')}]`;
-
-  // Track usage for query embedding
-  if (usage) {
-    trackUsage({
-      userId: clerkUserId, // Search takes clerkUserId
-      model: EMBEDDING_MODEL,
-      usage: {
-        input_tokens: usage.prompt_tokens,
-        output_tokens: 0,
-        total_tokens: usage.total_tokens,
-      },
-      metadata: {
-        phase: 'execution',
-        operation: 'search_query',
-      },
-    }).catch(err => console.error('Failed to track search usage:', err));
-  }
 
   // Perform vector similarity search with user filtering
   // NOTE: Using raw query because Prisma doesn't support vector operations natively
