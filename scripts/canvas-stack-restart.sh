@@ -63,22 +63,12 @@ build_cors_origins() {
 export FRONTEND_URLS="${FRONTEND_URLS:-$(build_cors_origins)}"
 
 export VITE_LLM_SERVICE_URL="${VITE_LLM_SERVICE_URL:-http://localhost:3001}"
-export VITE_CANVAS_AUTH_ENABLED="${VITE_CANVAS_AUTH_ENABLED:-1}"
+export VITE_CANVAS_AUTH_ENABLED="${VITE_CANVAS_AUTH_ENABLED:-0}"
 export VITE_APP_API_URL="${VITE_APP_API_URL:-http://localhost:8787}"
 export VITE_SESSION_ENDPOINT="${VITE_SESSION_ENDPOINT:-/api/session}"
-# Set Clerk publishable key explicitly for dev AuthShell
-export VITE_CLERK_PUBLISHABLE_KEY="pk_test_ZXF1YWwtc3RpbmdyYXktOTAuY2xlcmsuYWNjb3VudHMuZGV2JA"
 
 if [[ -n "$PUBLIC_URL" ]]; then
   export FRONTEND_URL="${FRONTEND_URL:-$PUBLIC_URL}"
-  export CHECKOUT_SUCCESS_URL="${CHECKOUT_SUCCESS_URL:-${PUBLIC_URL}?subscribed=true}"
-  export CHECKOUT_CANCEL_URL="${CHECKOUT_CANCEL_URL:-${PUBLIC_URL}/pricing}"
-  export VITE_APP_PLUS_APP="${VITE_APP_PLUS_APP:-$PUBLIC_URL}"
-  export VITE_AUTH_SERVICE_URL="${VITE_AUTH_SERVICE_URL:-$PUBLIC_URL}"
-fi
-
-if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
-  echo "⚠️  VITE_CLERK_PUBLISHABLE_KEY not set — AuthShell will be disabled."
 fi
 
 echo "🔄 Restarting EmbraceBoard stack..."
@@ -86,8 +76,6 @@ echo "   FRONTEND_URLS=${FRONTEND_URLS}"
 if [[ -n "$PUBLIC_URL" ]]; then
   echo "   Public tunnel: $PUBLIC_URL"
 fi
-echo "   CHECKOUT_SUCCESS_URL=${CHECKOUT_SUCCESS_URL}"
-echo "   CHECKOUT_CANCEL_URL=${CHECKOUT_CANCEL_URL}"
 
 # Stop services (show output so we can see if it fails)
 "$SCRIPT_DIR/canvas-stack-stop.sh"

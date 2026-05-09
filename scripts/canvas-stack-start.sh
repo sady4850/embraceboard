@@ -66,10 +66,6 @@ export FRONTEND_URLS="${FRONTEND_URLS:-$(build_cors_origins)}"
 
 if [[ -n "$PUBLIC_URL" ]]; then
   export FRONTEND_URL="$PUBLIC_URL"
-  export CHECKOUT_SUCCESS_URL="${PUBLIC_URL}/pricing?subscribed=true"
-  export CHECKOUT_CANCEL_URL="${PUBLIC_URL}/pricing?checkout=cancelled"
-  export VITE_APP_PLUS_APP="$PUBLIC_URL"
-  export VITE_AUTH_SERVICE_URL="$PUBLIC_URL"
 fi
 
 mkdir -p "$LOG_DIR"
@@ -83,24 +79,15 @@ APP_API_PORT="${APP_API_PORT:-8787}"
 unset PORT
 
 export VITE_LLM_SERVICE_URL="${VITE_LLM_SERVICE_URL:-http://localhost:${LLM_SERVICE_PORT}}"
-export VITE_CANVAS_AUTH_ENABLED="${VITE_CANVAS_AUTH_ENABLED:-1}"
+export VITE_CANVAS_AUTH_ENABLED="${VITE_CANVAS_AUTH_ENABLED:-0}"
 export VITE_APP_API_URL="${VITE_APP_API_URL:-http://localhost:8787}"
 export VITE_SESSION_ENDPOINT="${VITE_SESSION_ENDPOINT:-/api/session}"
-# Set Clerk publishable key explicitly for dev AuthShell
-export VITE_CLERK_PUBLISHABLE_KEY="pk_test_ZXF1YWwtc3RpbmdyYXktOTAuY2xlcmsuYWNjb3VudHMuZGV2JA"
-
-
-if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
-  echo "⚠️  VITE_CLERK_PUBLISHABLE_KEY not set — AuthShell will be disabled."
-fi
 
 echo "🚀 Starting EmbraceBoard stack (canvas-server + llm-service + app-api + dev frontend)..."
 echo "   FRONTEND_URLS=${FRONTEND_URLS}"
 if [[ -n "$PUBLIC_URL" ]]; then
 echo "   Public tunnel: $PUBLIC_URL"
 fi
-echo "   CHECKOUT_SUCCESS_URL=${CHECKOUT_SUCCESS_URL}"
-echo "   CHECKOUT_CANCEL_URL=${CHECKOUT_CANCEL_URL}"
 echo "   CANVAS_SERVER_PORT=${CANVAS_SERVER_PORT}"
 echo "   LLM_SERVICE_PORT=${LLM_SERVICE_PORT}"
 echo "   APP_API_PORT=${APP_API_PORT}"
