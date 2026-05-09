@@ -27,7 +27,7 @@ cp src/canvas-server/.env.example src/canvas-server/.env
 # edit src/llm-service/.env and set OPENAI_API_KEY=...
 
 # 3. Install deps and migrate the database
-( cd src/app-api       && yarn install && yarn db:migrate dev --name init && yarn db:seed )
+( cd src/app-api       && yarn install && yarn db:migrate --name init && yarn db:seed )
 ( cd src/llm-service   && yarn install )
 ( cd src/canvas-server && yarn install )
 ( cd src/frontend/canvas-chat && yarn install )
