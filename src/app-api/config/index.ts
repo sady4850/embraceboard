@@ -32,13 +32,6 @@ export const config = {
   // Database
   databaseUrl: process.env.DATABASE_URL!,
 
-  // Clerk Authentication
-  clerk: {
-    publishableKey: process.env.CLERK_PUBLISHABLE_KEY || "",
-    secretKey: process.env.CLERK_SECRET_KEY || "",
-    webhookSecret: process.env.CLERK_WEBHOOK_SECRET || "",
-  },
-
   // Internal API
   internalApiKey: process.env.INTERNAL_API_KEY || "",
 
@@ -65,18 +58,6 @@ export function validateConfig() {
     throw new Error(
       `Missing required environment variables: ${missing.join(", ")}`,
     );
-  }
-
-  // Production: Require CLERK_SECRET_KEY
-  if (config.nodeEnv === "production") {
-    if (!config.clerk.secretKey) {
-      throw new Error(
-        "CLERK_SECRET_KEY is required in production but not set. " +
-          "Set it in your environment variables to enable authentication.",
-      );
-    }
-  } else if (!config.clerk.secretKey) {
-    console.warn("⚠️  CLERK_SECRET_KEY not set - authentication will not work");
   }
 
   // Production: Require INTERNAL_API_KEY

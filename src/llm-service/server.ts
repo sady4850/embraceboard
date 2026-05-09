@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
-import { clerkMiddleware, requireAuth } from '@clerk/express';
 import { corsMiddleware } from './middleware/cors';
 import { requestId } from './middleware/request-id';
 import { attachUserId } from './middleware/auth';
@@ -24,7 +23,6 @@ console.log('[llm-service] Using executor model:', executorModel);
 app.use(requestId);
 app.use(corsMiddleware);
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '10mb' }));
-app.use(clerkMiddleware());
 
 // Public routes
 app.use('/', healthRouter);
@@ -33,8 +31,8 @@ app.use('/', healthRouter);
 app.use('/v1/chat/exec/stream', chatStreamRouter);
 app.use('/v1/rag/embed-events', ragStreamRouter);
 
-// Authenticated routes under /v1
-app.use('/v1', requireAuth(), attachUserId);
+// Authenticated routes under /v1 (auth is no-op in OSS build; attaches local user)
+app.use('/v1', attachUserId);
 
 app.use('/v1/chat', chatRouter);
 app.use('/v1/ai', aiRouter);
