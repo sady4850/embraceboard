@@ -38,9 +38,13 @@ app.use('/v1/chat', chatRouter);
 app.use('/v1/ai', aiRouter);
 app.use('/v1/rag', ragRouter);
 
-// Global error handler (incl. Clerk errors)
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+// Global error handler
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  // SSE / streaming responses have already flushed headers — let express
+  // close the socket instead of trying to write JSON over a streamed body.
+  if (res.headersSent) {
+    return next(err);
+  }
   const status = err?.status || 500;
   const code = status === 401 ? 'INVALID_TOKEN' : 'INTERNAL_ERROR';
   const message = err?.message || 'Internal server error';
