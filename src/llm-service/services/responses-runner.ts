@@ -334,9 +334,9 @@ export class ResponsesRunner {
       parallel_tool_calls: true,
       max_output_tokens: parseInt(process.env.OPENAI_MAX_OUTPUT_TOKENS || '4096', 10),
       tools: options.tools && options.tools.length > 0 ? (options.tools as any) : undefined,
-      reasoning: {
-        effort,
-      },
+      // Only attach reasoning to models that support it. gpt-4o et al. reject
+      // any `reasoning` field; reasoning models (o1/o3) require it.
+      ...(effort !== 'none' ? { reasoning: { effort } } : {}),
     };
     if (previousResponseId) {
       (baseBody as any).previous_response_id = previousResponseId;
