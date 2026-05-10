@@ -135,4 +135,4 @@ yarn test:runner
 
 Postgres on `localhost:5432` (via `docker-compose.yml`).
 
-See [docs/architecture-v2.md](./docs/architecture-v2.md) for the deep dive.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the deep dive.

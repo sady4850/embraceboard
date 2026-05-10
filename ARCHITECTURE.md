@@ -58,7 +58,7 @@ EmbraceBoard is an AI-powered collaborative whiteboard built on Excalidraw. The 
 ```
 
 Notes:
-- Canvas Server persistence and Redis caching are planned upgrades (see `docs/implementation-phase1-canvas-server-persistent.md`).
+- Canvas Server is in-memory only; persistence and a Redis layer are possible future upgrades but not implemented.
 - RAG runs inside `llm-service` using PostgreSQL with pgvector; there is no separate rag-service.
 
 ## Component Breakdown
