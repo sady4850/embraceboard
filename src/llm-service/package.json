@@ -36,7 +36,7 @@
     "@types/express": "^5.0.3",
     "@types/jsonwebtoken": "^9.0.5",
     "@types/node": "^20.11.17",
-    "nodemon": "^3.1.10",
+    "nodemon": "^3.1.14",
     "prisma": "5.22.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.4.5"
