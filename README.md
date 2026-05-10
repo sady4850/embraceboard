@@ -78,7 +78,7 @@ PostgreSQL runs the `pgvector` extension (via the `pgvector/pgvector:pg16` image
 | Canvas Server | 3002 | `src/canvas-server/` |
 | App API | 8787 | `src/app-api/` |
 
-See [docs/architecture-v2.md](docs/architecture-v2.md) for the deep dive.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the deep dive.
 
 ## Project Structure
 
@@ -145,12 +145,6 @@ Per-service detail:
 ## Auth
 
 This repo ships **without** an auth layer — every request runs as a single `local-user`. Suitable for local self-hosting and single-user deployments. If you deploy publicly, put a reverse proxy with auth (Cloudflare Access, Authelia, oauth2-proxy, your own Clerk integration, etc.) in front of the services.
-
-## Documentation
-
-- [docs/architecture-v2.md](docs/architecture-v2.md) — system design
-- [docs/api-endpoints.md](docs/api-endpoints.md) — API specifications
-- [docs/canvas-server-protocol.md](docs/canvas-server-protocol.md) — WebSocket protocol
 
 ## Contributing
 
