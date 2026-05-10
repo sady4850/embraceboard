@@ -10,7 +10,7 @@ yarn install
 
 # Configure environment
 cp .env.example .env
-# Edit .env — set DATABASE_URL and INTERNAL_API_KEY
+# Edit .env — set DATABASE_URL
 
 # Generate Prisma client
 yarn db:generate
@@ -49,7 +49,6 @@ See [`.env.example`](./.env.example) for the full list. Required:
 
 ```bash
 DATABASE_URL=postgresql://embraceboard:embraceboard@localhost:5432/embraceboard
-INTERNAL_API_KEY=                 # service-to-service auth (openssl rand -hex 32)
 ```
 
 Optional:
@@ -61,7 +60,7 @@ FRONTEND_URL=http://localhost:5173
 FRONTEND_URLS=http://localhost:5173,http://localhost:4173,http://localhost:5172
 ```
 
-`INTERNAL_API_KEY` must match the value set in `src/llm-service/.env`.
+> The two backend services (`app-api` and `llm-service`) currently share state through the same Postgres database via Prisma — there's no service-to-service HTTP. Both services run the same schema; `llm-service` copies it from this directory at install time.
 
 ## Database
 

@@ -32,9 +32,6 @@ export const config = {
   // Database
   databaseUrl: process.env.DATABASE_URL!,
 
-  // Internal API
-  internalApiKey: process.env.INTERNAL_API_KEY || "",
-
   // Frontend URLs
   frontendUrl: process.env.FRONTEND_URL || "http://localhost:5173",
   frontendUrls: parseCsvList(
@@ -57,20 +54,6 @@ export function validateConfig() {
   if (missing.length > 0) {
     throw new Error(
       `Missing required environment variables: ${missing.join(", ")}`,
-    );
-  }
-
-  // Production: Require INTERNAL_API_KEY
-  if (config.nodeEnv === "production") {
-    if (!config.internalApiKey) {
-      throw new Error(
-        "INTERNAL_API_KEY is required in production but not set. " +
-          "Set it in your environment variables to enable internal service communication.",
-      );
-    }
-  } else if (!config.internalApiKey) {
-    console.warn(
-      "⚠️  INTERNAL_API_KEY not set - internal service communication will not work",
     );
   }
 

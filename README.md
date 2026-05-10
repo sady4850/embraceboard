@@ -6,7 +6,7 @@ AI-powered collaborative whiteboard built on top of Excalidraw, with an LLM that
 
 - **Real-time collaboration** — multi-user canvas editing over WebSocket
 - **Context-aware AI chat** — the LLM sees what's on the canvas and can manipulate elements
-- **Native tools** — flowcharts, mindmaps, snapshots, element listing
+- **Native tools** — flowcharts, mindmaps, kanban boards, canvas/viewport/selection snapshots, element listing
 - **Document RAG** — upload PDFs/text, get cited Q&A on the canvas
 
 ## Quickstart
@@ -49,27 +49,27 @@ Each service runs in the background and logs to `logs/`. Useful follow-up comman
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        Frontend                              │
-│                  (Excalidraw + Chat Panel)                   │
-│                      localhost:5173                          │
-└─────────────────────────────────────────────────────────────┘
-         │                    │                    │
-         │ WebSocket          │ REST/SSE           │ REST
-         ▼                    ▼                    ▼
-┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐
-│  Canvas Server  │  │   LLM Service   │  │     App API     │
-│   (Socket.io)   │  │   (Streaming)   │  │   (Prisma/PG)   │
-│   Port 3002     │  │   Port 3001     │  │    Port 8787    │
-└─────────────────┘  └─────────────────┘  └─────────────────┘
-                              │                    │
-                              │ OpenAI             │ PostgreSQL
-                              ▼                    ▼
-                     ┌─────────────────┐  ┌─────────────────┐
-                     │   OpenAI API    │  │   PostgreSQL    │
-                     │  (GPT, Vision)  │  │   (pgvector)    │
-                     └─────────────────┘  └─────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│                       Frontend                            │
+│                (Excalidraw + Chat Panel)                  │
+│                     localhost:5173                        │
+└────────┬──────────────────┬──────────────────┬───────────┘
+         │ WebSocket        │ REST/SSE         │ REST
+         ▼                  ▼                  ▼
+┌────────────────┐  ┌────────────────┐  ┌────────────────┐
+│ Canvas Server  │  │  LLM Service   │  │    App API     │
+│   Port 3002    │  │   Port 3001    │  │   Port 8787    │
+└────────────────┘  └────────────────┘  └────────────────┘
 ```
+
+Plus these internal edges, not shown above to keep the diagram readable:
+
+- **LLM Service → Canvas Server (Socket.io)** — the LLM joins canvas rooms as a bot participant to apply tool results (create flowchart, etc.).
+- **LLM Service → OpenAI** — chat completions, embeddings, and vision input from canvas snapshots.
+- **LLM Service → PostgreSQL (Prisma)** — RAG ingestion writes chunks and embeddings directly.
+- **App API → PostgreSQL (Prisma)** — owns the schema (users, RAG docs, RAG chunks). LLM Service shares the schema by copying it at install time.
+
+PostgreSQL runs the `pgvector` extension (via the `pgvector/pgvector:pg16` image in `docker-compose.yml`).
 
 | Service | Port | Source |
 |---------|------|--------|
@@ -100,7 +100,7 @@ embraceboard/
 Real-time collaboration over Socket.io. In-memory rooms, end-to-end encryption passthrough, health/metrics endpoints.
 
 ### LLM Service (`src/llm-service`)
-Streaming LLM chat with a planning + execution architecture. Native function tools for flowcharts, mindmaps, and canvas snapshots. RAG search over uploaded documents.
+Streaming LLM chat with a planning + execution architecture. Native function tools: `list_elements`, `create_flowchart`, `create_mindmap`, `create_kanban`, three snapshot tools (view / canvas / selection), and `search_documents` for RAG over uploaded files. Joins canvas rooms as a Socket.io bot to apply tool results.
 
 ### App API (`src/app-api`)
 User and RAG document persistence (Prisma + PostgreSQL with pgvector).
@@ -112,11 +112,13 @@ Excalidraw fork with the chat panel integration. Lives in its own repo as a subm
 
 Each service has its own `.env.example`. The only value you must set is `OPENAI_API_KEY` in `src/llm-service/.env`. Everything else has a sensible default that matches `docker-compose.yml`.
 
-For service-to-service auth, generate a shared `INTERNAL_API_KEY`:
+`STREAM_TOKEN_SECRET` in `src/llm-service/.env` is required and used to sign short-lived JWTs for SSE streams. Generate it once:
 
 ```bash
-openssl rand -hex 32   # paste into both src/app-api/.env and src/llm-service/.env
+openssl rand -hex 32   # paste into src/llm-service/.env STREAM_TOKEN_SECRET=
 ```
+
+The two backend services share state through the same Postgres database (Prisma schema lives in `src/app-api/prisma/`); there is no service-to-service HTTP between them.
 
 Per-service detail:
 
@@ -127,15 +129,17 @@ Per-service detail:
 ## Scripts
 
 ```bash
-# Canvas Server + Frontend
-./scripts/canvas-stack-start.sh    # Start both
-./scripts/canvas-stack-stop.sh     # Stop both
-./scripts/canvas-stack-restart.sh  # Restart both
+# Whole stack
+./scripts/canvas-stack-start.sh    # Start everything (canvas-server, llm-service, app-api, frontend)
+./scripts/canvas-stack-stop.sh     # Stop everything
+./scripts/canvas-stack-restart.sh  # Restart everything
+./scripts/canvas-stack-status.sh   # Show what's running
 
 # Individual services
 ./scripts/app-api-start.sh         ./scripts/app-api-stop.sh
 ./scripts/llm-service-start.sh     ./scripts/llm-service-stop.sh
 ./scripts/canvas-server-start.sh   ./scripts/canvas-server-stop.sh
+./scripts/canvas-chat-dev-start.sh ./scripts/canvas-chat-dev-stop.sh   # frontend dev server
 ```
 
 ## Auth

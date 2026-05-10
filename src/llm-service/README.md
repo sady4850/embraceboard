@@ -63,7 +63,6 @@ yarn build && yarn start
 ```bash
 OPENAI_API_KEY=           # OpenAI API key
 STREAM_TOKEN_SECRET=      # JWT secret for stream tokens (openssl rand -hex 32)
-INTERNAL_API_TOKEN=       # Service-to-service auth (must match app-api INTERNAL_API_KEY)
 ```
 
 > The OSS build ships with no-op auth — every request runs as `local-user`. Put your own auth proxy (Clerk, Authelia, oauth2-proxy, Cloudflare Access, …) in front of the service for multi-user deployments.
@@ -94,7 +93,6 @@ LOG_LEVEL=info                          # Logging level
 ### Canvas Integration
 ```bash
 CANVAS_SERVER_URL=http://localhost:3002 # Canvas server URL
-INTERNAL_API_TOKEN=                     # Token for internal API calls
 ```
 
 ### RAG (Optional)
