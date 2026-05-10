@@ -1,13 +1,6 @@
 # EmbraceBoard App API
 
-Subscription, billing, and business logic service for EmbraceBoard.
-
-## Features
-
-- **User Management**: Clerk authentication integration
-- **Subscriptions**: DodoPayments integration for billing
-- **Usage Tracking**: Token usage and quota management
-- **Webhooks**: Clerk and DodoPayments event handling
+User and RAG-document persistence for EmbraceBoard. A small Express + Prisma service that owns the PostgreSQL schema; the LLM service reads through it via a shared Prisma client and an internal API key.
 
 ## Quick Start
 
@@ -17,13 +10,16 @@ yarn install
 
 # Configure environment
 cp .env.example .env
-# Edit .env with your credentials
+# Edit .env — set DATABASE_URL and INTERNAL_API_KEY
 
 # Generate Prisma client
 yarn db:generate
 
-# Run migrations
-yarn db:migrate
+# Create and run migrations
+yarn db:migrate --name init
+
+# Seed the local user
+yarn db:seed
 
 # Development (auto-reload)
 yarn dev
@@ -32,154 +28,99 @@ yarn dev
 yarn build && yarn start
 ```
 
-Server runs on http://localhost:8787
+Server runs on http://localhost:8787.
 
 ## API Endpoints
 
 ### Health
-- `GET /health` - Service health check
-- `GET /health/db` - Database connection check
+- `GET /health` — service liveness
 
-### Session (Protected - Clerk Auth)
-- `GET /api/session` - Get user session with subscription status
+### Session
+- `GET /api/session` — returns the current user; auto-provisions on first access. In the OSS build this is the fixed `local-user`.
 
-### Account (Protected)
-- `GET /api/account` - Get account details
-- `DELETE /api/account` - Delete account
+### Account
+- `DELETE /api/account` — permanently deletes the user and cascades to RAG documents/chunks.
 
-### Subscription (Protected)
-- `POST /api/subscription/checkout` - Create checkout session
-- `POST /api/subscription/portal` - Create customer portal session
-- `GET /api/subscription/status` - Get subscription status
-
-### Usage (Internal - API Key Auth)
-- `POST /api/usage/record` - Record token usage
-- `GET /api/usage/quota/:userId` - Get user quota
-
-### Admin (Protected + Admin Role)
-- `GET /api/admin/users` - List all users
-- `GET /api/admin/subscriptions` - List subscriptions
-
-### Webhooks
-- `POST /webhooks/clerk` - Clerk user events
-- `POST /webhooks/dodopayments` - Payment events
+> **Auth note:** the OSS build ships with a no-op auth middleware that injects a fixed `local-user`. Bring your own auth (Clerk, Authelia, oauth2-proxy, …) in front of the service if you deploy it publicly.
 
 ## Environment Variables
 
-### Required
+See [`.env.example`](./.env.example) for the full list. Required:
+
 ```bash
-DATABASE_URL=postgresql://...     # PostgreSQL connection
-CLERK_SECRET_KEY=sk_...           # Clerk authentication
-INTERNAL_API_KEY=                 # Service-to-service auth (openssl rand -hex 32)
+DATABASE_URL=postgresql://embraceboard:embraceboard@localhost:5432/embraceboard
+INTERNAL_API_KEY=                 # service-to-service auth (openssl rand -hex 32)
 ```
 
-### Clerk Configuration
-```bash
-CLERK_PUBLISHABLE_KEY=pk_...      # Clerk publishable key
-CLERK_WEBHOOK_SECRET=whsec_...    # Webhook verification
-```
+Optional:
 
-### DodoPayments (Production)
 ```bash
-DODOPAYMENTS_API_KEY=sk_...       # DodoPayments API key
-DODOPAYMENTS_WEBHOOK_SECRET=...   # Webhook verification
-```
-
-### Server
-```bash
-PORT=8787                         # Server port
-NODE_ENV=development              # Environment
+PORT=8787
+NODE_ENV=development
 FRONTEND_URL=http://localhost:5173
-FRONTEND_URLS=http://localhost:5173,http://localhost:4173
+FRONTEND_URLS=http://localhost:5173,http://localhost:4173,http://localhost:5172
 ```
 
-### Checkout URLs
-```bash
-CHECKOUT_SUCCESS_URL=http://localhost:5173?subscribed=true
-CHECKOUT_CANCEL_URL=http://localhost:5173/pricing
-```
+`INTERNAL_API_KEY` must match the value set in `src/llm-service/.env`.
 
 ## Database
 
 ### Commands
 ```bash
-yarn db:generate      # Generate Prisma client
-yarn db:migrate       # Create/run migrations
-yarn db:migrate:deploy # Deploy migrations (production)
-yarn db:seed          # Seed database
-yarn db:studio        # Open Prisma Studio (database GUI)
+yarn db:generate         # Generate Prisma client
+yarn db:migrate          # Create/run dev migrations
+yarn db:migrate:deploy   # Apply migrations (production)
+yarn db:seed             # Seed the local user
+yarn db:reset            # WARNING: drops and recreates the DB
+yarn db:studio           # Open Prisma Studio
 ```
 
 ### Schema
 
 ```
-User (1) ──→ (0..1) Subscription
-User (1) ──→ (0..*) UsageEvent
+User (1) ──→ (0..*) RagDocument (1) ──→ (0..*) RagChunk
 ```
 
 **Models:**
-- **User** - Synced from Clerk, linked to subscriptions
-- **Subscription** - DodoPayments subscription data
-- **UsageEvent** - Token usage events for analytics
+- **User** — id, clerkUserId (unique), email, displayName
+- **RagDocument** — uploaded source document (PDF/text); status PENDING / PROCESSING / COMPLETED / FAILED
+- **RagChunk** — chunked text with a 1536-dim pgvector embedding
+
+The schema requires the `vector` PostgreSQL extension. The `pgvector/pgvector:pg16` image used in the repo's `docker-compose.yml` ships it preinstalled.
+
+The schema file is the single source of truth; `src/llm-service` copies it at install time via its `postinstall` hook.
 
 ## Development
 
-### Scripts
 ```bash
 yarn dev          # Development with auto-reload
 yarn build        # Build TypeScript
 yarn start        # Start production server
-yarn lint         # Run linter
-yarn typecheck    # TypeScript check
+yarn lint         # Type-check (tsc --noEmit)
 ```
 
-### Testing
+Smoke-test the running server:
+
 ```bash
-# Health check
 curl http://localhost:8787/health
-
-# Database check
-curl http://localhost:8787/health/db
-
-# Session (requires Clerk JWT)
-curl -H "Authorization: Bearer <clerk-jwt>" \
-  http://localhost:8787/api/session
+curl http://localhost:8787/api/session
 ```
-
-## Deployment
-
-### Railway
-- Root directory: `src/app-api`
-- Build: `yarn build`
-- Deploy: `yarn db:migrate:deploy && yarn db:generate && yarn start`
-
-Set all required environment variables in Railway dashboard.
-
-### Webhook Setup
-
-**Clerk:**
-1. Dashboard → Webhooks → Add endpoint
-2. URL: `https://your-api.railway.app/webhooks/clerk`
-3. Events: `user.created`, `user.updated`, `user.deleted`
-
-**DodoPayments:**
-1. Dashboard → Webhooks → Add endpoint
-2. URL: `https://your-api.railway.app/webhooks/dodopayments`
-3. Events: `subscription.*`, `payment.*`
 
 ## Troubleshooting
 
-### Database connection fails
-- Verify `DATABASE_URL` format
-- Add `?sslmode=require` for cloud databases
-- Check database is running
+**Database connection fails**
+- Verify `DATABASE_URL` and that Postgres is reachable
+- For managed databases, append `?sslmode=require`
 
-### Prisma client errors
+**`type "vector" does not exist`**
+- The `vector` extension is missing. Use the `pgvector/pgvector` image (already wired in `docker-compose.yml`) or run `CREATE EXTENSION vector;` in your database.
+
+**Prisma client out of sync**
 ```bash
-yarn db:generate  # Regenerate client
+yarn db:generate
 ```
 
-### Migration conflicts
+**Migration conflicts in development**
 ```bash
-yarn prisma migrate reset  # WARNING: Deletes all data
+yarn db:reset    # WARNING: deletes all local data
 ```

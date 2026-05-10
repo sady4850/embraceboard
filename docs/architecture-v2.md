@@ -43,11 +43,11 @@ EmbraceBoard is an AI-powered collaborative whiteboard built on Excalidraw. The 
 │  │  - Canvas bot client (joins rooms)                     │    │
 │  │  - RAG ingestion + search + citations                  │    │
 │  └─────────────┬──────────────────────────────────────────┘    │
-│                │ HTTP (usage/quota)                             │
+│                │ Prisma (shared schema)                         │
 │  ┌─────────────▼──────────────────────────────────────────┐    │
 │  │          App API                                       │    │
-│  │  - Subscriptions and billing webhooks                  │    │
-│  │  - Usage tracking and quota checks                     │    │
+│  │  - User and RAG-document persistence                   │    │
+│  │  - Owns the Prisma schema and migrations               │    │
 │  └────────────────────────────────────────────────────────┘    │
 │                                                                  │
 │  ┌────────────────────────────────────────────────────────┐    │
@@ -86,16 +86,16 @@ Notes:
 
 ### 3. App API
 
-**Purpose**: Business logic and usage enforcement.
+**Purpose**: User and RAG-document persistence.
 
 **Key Responsibilities**:
-- Subscription state and billing webhook handling.
-- Usage tracking and quota checks for the LLM service.
+- Owns the Prisma schema (User, RagDocument, RagChunk) and migrations.
 - Session metadata for the frontend.
+- The LLM service reuses the schema via its `postinstall` copy step.
 
 ## Data Stores
 
-- PostgreSQL: users, subscriptions, usage, documents, embeddings.
+- PostgreSQL: users, RAG documents, RAG chunks with embeddings.
 - pgvector: vector similarity search for RAG.
 
 ## Core Flows
@@ -105,7 +105,6 @@ Notes:
 2. Planner selects tools and snapshot requirements.
 3. ChatPanel starts `/v1/chat/exec/stream/init` and listens on SSE.
 4. LLM service executes tools and streams responses.
-5. Usage is tracked via App API.
 
 ### Tool Execution + Bot Actions
 1. LLM service invokes a native tool (list elements, snapshots, diagram creation).
@@ -125,8 +124,6 @@ Notes:
 
 ## Open Work Items
 
-- High-res viewport snapshots (`docs/viewport-high-res-implementation-plan.md`).
-- Premium gating via cookie flag (`docs/premium-mode-flag-plan.md`).
-- Markdown rendering in chat (`docs/add-markdown-chat-plan.md`).
-- Welcome message streaming (`docs/welcome-message-streaming-plan.md`).
-- Canvas server persistence (`docs/implementation-phase1-canvas-server-persistent.md`).
+- Canvas server persistence (currently in-memory).
+- High-res viewport snapshots.
+- Markdown rendering in chat.

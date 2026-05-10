@@ -1,7 +1,7 @@
 {
   "name": "app-api",
   "version": "1.0.0",
-  "description": "EmbraceBoard App API (Subscription & Business Logic)",
+  "description": "EmbraceBoard App API (user and RAG-document persistence)",
   "main": "dist/server.js",
   "scripts": {
     "dev": "nodemon --exec ts-node server.ts",
