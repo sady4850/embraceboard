@@ -27,7 +27,7 @@ async function listUsers() {
     users.forEach((user, index) => {
       console.log(`\n${index + 1}. ${user.email}`);
       console.log(`   ID: ${user.id}`);
-      console.log(`   Clerk User ID: ${user.clerkUserId}`);
+      console.log(`   External User ID: ${user.externalUserId}`);
       console.log(`   Display Name: ${user.displayName || 'N/A'}`);
       console.log(`   Created: ${user.createdAt.toISOString()}`);
     });

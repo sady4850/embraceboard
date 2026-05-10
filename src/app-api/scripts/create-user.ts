@@ -3,7 +3,7 @@
  * Script to create a user manually in the database
  *
  * Usage:
- *   yarn ts-node scripts/create-user.ts <clerk-user-id> <email> [display-name]
+ *   yarn ts-node scripts/create-user.ts <external-user-id> <email> [display-name]
  */
 
 import dotenv from 'dotenv';
@@ -22,23 +22,23 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function createUser(
-  clerkUserId: string,
+  externalUserId: string,
   email: string,
   displayName?: string,
 ) {
   try {
     const existingUser = await prisma.user.findUnique({
-      where: { clerkUserId },
+      where: { externalUserId },
     });
 
     if (existingUser) {
-      console.log(`⚠️  User already exists: ${existingUser.email} (${existingUser.clerkUserId})`);
+      console.log(`⚠️  User already exists: ${existingUser.email} (${existingUser.externalUserId})`);
       return;
     }
 
     const user = await prisma.user.create({
       data: {
-        clerkUserId,
+        externalUserId,
         email,
         displayName: displayName || null,
       },
@@ -46,7 +46,7 @@ async function createUser(
 
     console.log(`✅ User created successfully!`);
     console.log(`   Email: ${user.email}`);
-    console.log(`   Clerk User ID: ${user.clerkUserId}`);
+    console.log(`   External User ID: ${user.externalUserId}`);
     console.log(`   Display Name: ${user.displayName || 'N/A'}`);
     console.log(`   User ID: ${user.id}`);
   } catch (error) {
@@ -58,13 +58,13 @@ async function createUser(
 }
 
 const args = process.argv.slice(2);
-const clerkUserId = args[0];
+const externalUserId = args[0];
 const email = args[1];
 const displayName = args[2];
 
-if (!clerkUserId || !email) {
-  console.error('Usage: yarn ts-node scripts/create-user.ts <clerk-user-id> <email> [display-name]');
+if (!externalUserId || !email) {
+  console.error('Usage: yarn ts-node scripts/create-user.ts <external-user-id> <email> [display-name]');
   process.exit(1);
 }
 
-createUser(clerkUserId, email, displayName);
+createUser(externalUserId, email, displayName);

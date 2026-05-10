@@ -82,7 +82,7 @@ User (1) ──→ (0..*) RagDocument (1) ──→ (0..*) RagChunk
 ```
 
 **Models:**
-- **User** — id, clerkUserId (unique), email, displayName
+- **User** — id, externalUserId (unique), email, displayName
 - **RagDocument** — uploaded source document (PDF/text); status PENDING / PROCESSING / COMPLETED / FAILED
 - **RagChunk** — chunked text with a 1536-dim pgvector embedding
 

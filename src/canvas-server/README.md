@@ -138,23 +138,11 @@ tail -f logs/canvas-server.log       # Direct access
 
 ## Deployment
 
-### Railway
-- Root directory: `src/canvas-server`
-- Build: `yarn install && yarn build`
-- Start: `yarn start`
+The service is a plain Node/TypeScript app with no platform-specific config — `yarn build && yarn start` is sufficient on any Node 18+ host (Docker, Railway, Fly, a VM, etc.). Set `PORT`, `NODE_ENV=production`, and `FRONTEND_URL` for your environment, then verify with:
 
-Environment variables:
 ```bash
-PORT=3002
-NODE_ENV=production
-FRONTEND_URL=https://your-frontend.com
-MAX_ROOM_SIZE=50
-```
-
-### Verification
-```bash
-curl https://your-server.railway.app/health
-# Expected: {"status":"healthy","timestamp":"...","uptime":...}
+curl https://<your-host>/health
+# {"status":"healthy","timestamp":"...","uptime":...}
 ```
 
 ## Troubleshooting

@@ -16,15 +16,15 @@ async function main() {
   }
 
   await prisma.user.upsert({
-    where: { clerkUserId: LOCAL_USER_ID },
+    where: { externalUserId: LOCAL_USER_ID },
     update: {},
     create: {
-      clerkUserId: LOCAL_USER_ID,
+      externalUserId: LOCAL_USER_ID,
       email: 'local@embraceboard.local',
       displayName: 'Local User',
     },
   });
-  console.log(`✓ Local user ensured (clerkUserId=${LOCAL_USER_ID})`);
+  console.log(`✓ Local user ensured (externalUserId=${LOCAL_USER_ID})`);
 
   console.log('✓ Database seeded successfully');
 }

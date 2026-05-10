@@ -128,19 +128,19 @@ export const jobManager = new JobManager();
 
 /**
  * Ensure user record exists and return User.id for FK relationships.
- * The clerkUserId column is retained as the unique external user key
- * (historical name; for OSS deployments this is typically "local-user").
+ * externalUserId is the unique key supplied by whatever auth proxy sits in
+ * front of the service; for the OSS build it is the fixed "local-user".
  */
-async function ensureUserRecord(clerkUserId: string): Promise<string> {
+async function ensureUserRecord(externalUserId: string): Promise<string> {
   let user = await prismaClient.user.findUnique({
-    where: { clerkUserId },
+    where: { externalUserId },
   });
 
   if (!user) {
     user = await prismaClient.user.create({
       data: {
-        clerkUserId,
-        email: `${clerkUserId}@embraceboard.local`,
+        externalUserId,
+        email: `${externalUserId}@embraceboard.local`,
       },
     });
   }
@@ -156,8 +156,8 @@ async function ensureUserRecord(clerkUserId: string): Promise<string> {
  * Ingest document and chunks into the database
  * Returns documentId and whether it's newly created
  */
-export async function ingest(clerkUserId: string, payload: IngestPayload): Promise<IngestResponse> {
-  const userId = await ensureUserRecord(clerkUserId);
+export async function ingest(externalUserId: string, payload: IngestPayload): Promise<IngestResponse> {
+  const userId = await ensureUserRecord(externalUserId);
 
   // Check if document already exists (unique constraint on userId + source)
   const existing = await prismaClient.ragDocument.findUnique({
@@ -234,10 +234,10 @@ async function generateEmbeddings(texts: string[]): Promise<{ embeddings: number
  */
 export async function startEmbeddingJob(
   documentId: string,
-  clerkUserId: string
+  externalUserId: string
 ): Promise<StartEmbeddingJobResponse> {
   // Verify document ownership
-  const userId = await ensureUserRecord(clerkUserId);
+  const userId = await ensureUserRecord(externalUserId);
   const document = await prismaClient.ragDocument.findFirst({
     where: {
       id: documentId,
@@ -276,7 +276,7 @@ export async function startEmbeddingJob(
   });
 
   // Start async embedding process
-  processEmbeddings(job, chunksToEmbed, clerkUserId).catch((error) => {
+  processEmbeddings(job, chunksToEmbed, externalUserId).catch((error) => {
     console.error('Embedding process failed:', error);
     jobManager.update(job.id, {
       status: 'error',
@@ -362,11 +362,11 @@ async function processEmbeddings(
  * CRITICAL: Always filters by userId to prevent cross-user access
  */
 export async function search(
-  clerkUserId: string,
+  externalUserId: string,
   query: string,
   limit: number = 5
 ): Promise<SearchResult> {
-  const userId = await ensureUserRecord(clerkUserId);
+  const userId = await ensureUserRecord(externalUserId);
 
   // Generate embedding for query
   const { embeddings: queryEmbedding } = await generateEmbeddings([query]);
@@ -412,9 +412,9 @@ export async function search(
  */
 export async function getDocumentStatus(
   documentId: string,
-  clerkUserId: string
+  externalUserId: string
 ): Promise<DocumentStatus> {
-  const userId = await ensureUserRecord(clerkUserId);
+  const userId = await ensureUserRecord(externalUserId);
 
   const document = await prismaClient.ragDocument.findFirst({
     where: {

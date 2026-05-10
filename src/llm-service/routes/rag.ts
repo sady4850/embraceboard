@@ -21,7 +21,7 @@ import type {
   StartEmbeddingJobResponse,
 } from '../types/rag';
 
-// Main authenticated router (mounted under /v1/rag with Clerk auth)
+// Main authenticated router (mounted under /v1/rag)
 const ragRouter = Router();
 
 // Separate router for SSE endpoint (custom token auth)
