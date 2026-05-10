@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 process.env.OPENAI_API_KEY = process.env.OPENAI_API_KEY || 'test-key';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { ResponsesRunner } = require('../services/responses-runner');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { sceneMirrorService } = require('../services/scene-mirror.service');
 
 type Event = any; // Simplified for test scaffolding
 
@@ -64,13 +66,13 @@ async function testFunctionCallHandling() {
         type: 'response.function_call_arguments.delta',
         item_id: 'tool_1',
         call_id: 'call_1',
-        delta: '{"scope":"all"',
+        delta: '{}',
       },
       {
         type: 'response.function_call_arguments.done',
         item_id: 'tool_1',
         call_id: 'call_1',
-        arguments: '{"scope":"all"}',
+        arguments: '{}',
       },
       {
         type: 'response.output_item.done',
@@ -98,6 +100,10 @@ async function testFunctionCallHandling() {
     },
   });
 
+  // list_elements reads from the scene mirror; mark the room ready so the
+  // tool returns an empty result instead of ROOM_NOT_READY.
+  sceneMirrorService.initializeRoom('room-1');
+
   const tokens: string[] = [];
   let doneCalled = false;
 
@@ -122,8 +128,12 @@ async function testFunctionCallHandling() {
   });
 
   assert.equal(bodies.length, 2, 'should issue continuation request after function call');
-  assert.deepEqual(toolStarts[0]?.args, { scope: 'all' }, 'should parse function call arguments');
-  assert.deepEqual(toolResults[0]?.result, { elements: [], count: 0 }, 'should forward function result');
+  assert.deepEqual(toolStarts[0]?.args, {}, 'should parse function call arguments');
+  assert.deepEqual(
+    toolResults[0]?.result,
+    { elements: [], count: 0, usedViewport: undefined },
+    'should forward function result',
+  );
   assert.equal(
     (bodies[1] as any).previous_response_id,
     'resp_initial',
@@ -207,10 +217,12 @@ async function testDefaultReasoningMode() {
     },
   });
 
+  // The runner intentionally omits the `reasoning` field when the effort is
+  // `none`, since non-reasoning models (gpt-4o et al.) reject it.
   assert.equal(
-    requestBody.reasoning?.effort,
-    'none',
-    'runner should default to none reasoning when not provided',
+    requestBody.reasoning,
+    undefined,
+    'runner should omit reasoning field when defaulting to none',
   );
 }
 
