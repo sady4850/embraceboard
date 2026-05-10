@@ -1,3 +1,6 @@
+# Local development only. The credentials below are intentionally weak and
+# match the defaults in each service's .env.example. Do not deploy this
+# compose file as-is to anything reachable from the public internet.
 services:
   postgres:
     image: pgvector/pgvector:pg16
