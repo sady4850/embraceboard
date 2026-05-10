@@ -1,153 +1,56 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code (and other AI assistants) when working in this repository.
 
-## AI Guidance
+## What this project is
 
-* After receiving tool results, carefully reflect on their quality and determine optimal next steps before proceeding. Use your thinking to plan and iterate based on this new information, and then take the best next action.
-* For maximum efficiency, whenever you need to perform multiple independent operations, invoke all relevant tools simultaneously rather than sequentially.
-* Before you finish, please verify your solution
-* Do what has been asked; nothing more, nothing less.
-* NEVER create files unless they're absolutely necessary for achieving your goal.
-* ALWAYS prefer editing an existing file to creating a new one.
-* NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User.
-* When you update or modify core context files, also update markdown documentation and memory bank
-* `CLAUDE.md` itself is checked into the repo (this file) — that's intentional. The rule is for the memory-bank scratch files: when committing changes, exclude any `CLAUDE-*.md` files (active context, decisions, patterns, troubleshooting, temp). They're gitignored by default; never stage or delete them.
-* NEVER add footer phrases like "Generated with Claude Code" or "Co-Authored-By: Claude" to commit messages. Keep commit messages clean and professional.
+EmbraceBoard is an AI-powered collaborative whiteboard built on a fork of Excalidraw. The LLM joins canvas rooms as a participant and can read the canvas (snapshots, element listings) and manipulate it (flowcharts, mindmaps, kanban, free-form elements). RAG runs over uploaded PDFs/text.
 
-## Memory Bank System
+For the deep dive, see [ARCHITECTURE.md](./ARCHITECTURE.md). For setup, see [README.md](./README.md). For contributor workflow, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
-This project uses a structured memory bank system with specialized context files. Always check these files for relevant information before starting work:
+## Service map
 
-### Core Context Files
+| Service | Port | Source | Stack |
+|---------|------|--------|-------|
+| Frontend | 5173 | `src/frontend/canvas-chat/` (git submodule) | Vite, React, Excalidraw fork |
+| LLM Service | 3001 | `src/llm-service/` | Express, OpenAI Responses API, SSE |
+| Canvas Server | 3002 | `src/canvas-server/` | Socket.io |
+| App API | 8787 | `src/app-api/` | Express, Prisma |
+| PostgreSQL | 5432 | `docker-compose.yml` | pgvector |
 
-* **CLAUDE-activeContext.md** - Current session state, goals, and progress (if exists)
-* **CLAUDE-patterns.md** - Established code patterns and conventions (if exists)
-* **CLAUDE-decisions.md** - Architecture decisions and rationale (if exists)
-* **CLAUDE-troubleshooting.md** - Common issues and proven solutions (if exists)
-* **CLAUDE-config-variables.md** - Configuration variables reference (if exists)
-* **CLAUDE-temp.md** - Temporary scratch pad (only read when referenced)
+## Architecture invariants
 
-**Important:** Always reference the active context file first to understand what's currently being worked on and maintain session continuity.
+- **Schema lives in `src/app-api/prisma/schema.prisma`.** `src/llm-service` copies it at install time via its `postinstall` hook. Treat `app-api` as the schema owner; don't edit the copy in `llm-service/prisma/`.
+- **No service-to-service HTTP between `app-api` and `llm-service`.** They share state through the Postgres database via Prisma. Don't introduce internal HTTP without a clear reason.
+- **`llm-service` connects to `canvas-server` as a Socket.io bot client** to apply tool results into rooms. The bot is not a separate service.
+- **Canvas Server is in-memory only.** No persistence layer; rooms vanish on restart. Treat persistence as a non-goal unless the task explicitly asks for it.
+- **Auth is a no-op.** Every request runs as a fixed `local-user` (`src/app-api/middleware/auth.ts` injects it). The OSS build assumes a deployer puts an auth proxy in front.
 
-### Memory Bank System Backups
+## Code conventions
 
-When asked to backup Memory Bank System files, you will copy the core context files above and @.claude settings directory to directory @/path/to/backup-directory. If files already exist in the backup directory, you will overwrite them.
+- TypeScript everywhere. Avoid `any` outside test scaffolding or unavoidable third-party seams.
+- Match the file's existing style — formatting follows surrounding code rather than a project-wide formatter config.
+- No comments that explain *what* the code does; identifiers should do that. Add comments only when the *why* is non-obvious (a hidden constraint, a workaround, a subtle invariant).
+- Prefer editing existing files over creating new ones. Don't add docs files (*.md, READMEs) unless asked.
+- No `Co-Authored-By: Claude` or `Generated with Claude Code` footers in commits — keep history clean and professional.
 
-## Project Overview
+## Test surface
 
-EmbraceBoard is an AI-powered collaborative whiteboard combining Excalidraw with LLM intelligence.
+Coverage is light; don't assume a comprehensive suite exists.
 
-**Documentation:**
-- [README.md](./README.md) - Project overview, quick start, architecture
-- [docs/](./docs/) - API specs, architecture details, pending features
+- `src/llm-service/` has two test files: `tests/planning.service.test.ts`, `tests/responses-runner.test.ts`. Run via `yarn test:planner` and `yarn test:runner`.
+- `src/app-api/` and `src/canvas-server/` have no tests; CI runs `yarn lint` (which is `tsc --noEmit`) on each.
+- The frontend submodule has its own test suite (vitest) that the main repo's CI does not run.
 
-**Services:**
-| Service | Port | Directory |
-|---------|------|-----------|
-| Frontend | 5173 | `src/frontend/canvas-chat/` |
-| LLM Service | 3001 | `src/llm-service/` |
-| Canvas Server | 3002 | `src/canvas-server/` |
-| App API | 8787 | `src/app-api/` |
+## Canvas-chat submodule
 
-Each service has its own README with setup instructions.
+The frontend (`src/frontend/canvas-chat/`) is a git submodule that lives in its own repo. Changes there require:
 
-## ALWAYS START WITH THESE COMMANDS FOR COMMON TASKS
+1. A PR in `sady4850/canvas-chat` (`master` branch).
+2. A separate PR in this repo bumping the submodule pointer.
 
-**Task: "List/summarize all files and directories"**
+Don't accidentally commit a submodule pointer bump in a PR that isn't about that. If the working tree shows the submodule as modified and the current PR is unrelated, run `git checkout HEAD -- src/frontend/canvas-chat`.
 
-```bash
-fd . -t f           # Lists ALL files recursively (FASTEST)
-# OR
-rg --files          # Lists files (respects .gitignore)
-```
+## Tools
 
-**Task: "Search for content in files"**
-
-```bash
-rg "search_term"    # Search everywhere (FASTEST)
-```
-
-**Task: "Find files by name"**
-
-```bash
-fd "filename"       # Find by name pattern (FASTEST)
-```
-
-### Directory/File Exploration
-
-```bash
-# FIRST CHOICE - List all files/dirs recursively:
-fd . -t f           # All files (fastest)
-fd . -t d           # All directories
-rg --files          # All files (respects .gitignore)
-
-# For current directory only:
-ls -la              # OK for single directory view
-```
-
-### BANNED - Never Use These Slow Tools
-
-* ❌ `tree` - NOT INSTALLED, use `fd` instead
-* ❌ `find` - use `fd` or `rg --files`
-* ❌ `grep` or `grep -r` - use `rg` instead
-* ❌ `ls -R` - use `rg --files` or `fd`
-* ❌ `cat file | grep` - use `rg pattern file`
-
-### Use These Faster Tools Instead
-
-```bash
-# ripgrep (rg) - content search 
-rg "search_term"                # Search in all files
-rg -i "case_insensitive"        # Case-insensitive
-rg "pattern" -t py              # Only Python files
-rg "pattern" -g "*.md"          # Only Markdown
-rg -1 "pattern"                 # Filenames with matches
-rg -c "pattern"                 # Count matches per file
-rg -n "pattern"                 # Show line numbers 
-rg -A 3 -B 3 "error"            # Context lines
-rg " (TODO| FIXME | HACK)"      # Multiple patterns
-
-# ripgrep (rg) - file listing 
-rg --files                      # List files (respects •gitignore)
-rg --files | rg "pattern"       # Find files by name 
-rg --files -t md                # Only Markdown files 
-
-# fd - file finding 
-fd -e js                        # All •js files (fast find) 
-fd -x command {}                # Exec per-file 
-fd -e md -x ls -la {}           # Example with ls 
-
-# jq - JSON processing 
-jq. data.json                   # Pretty-print 
-jq -r .name file.json           # Extract field 
-jq '.id = 0' x.json             # Modify field
-```
-
-### Search Strategy
-
-1. Start broad, then narrow: `rg "partial" | rg "specific"`
-2. Filter by type early: `rg -t python "def function_name"`
-3. Batch patterns: `rg "(pattern1|pattern2|pattern3)"`
-4. Limit scope: `rg "pattern" src/`
-
-### INSTANT DECISION TREE
-
-```
-User asks to "list/show/summarize/explore files"?
-  → USE: fd . -t f  (fastest, shows all files)
-  → OR: rg --files  (respects .gitignore)
-
-User asks to "search/grep/find text content"?
-  → USE: rg "pattern"  (NOT grep!)
-
-User asks to "find file/directory by name"?
-  → USE: fd "name"  (NOT find!)
-
-User asks for "directory structure/tree"?
-  → USE: fd . -t d  (directories) + fd . -t f  (files)
-  → NEVER: tree (not installed!)
-
-Need just current directory?
-  → USE: ls -la  (OK for single dir)
-```
+The submodule has its own AI guidance in `src/frontend/canvas-chat/CLAUDE.md` (Excalidraw monorepo specifics). Don't conflate it with this file.
