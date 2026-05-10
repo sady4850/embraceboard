@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck:
+    name: Type-check (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [app-api, canvas-server, llm-service]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+          cache-dependency-path: src/${{ matrix.service }}/yarn.lock
+
+      - name: Install dependencies
+        working-directory: src/${{ matrix.service }}
+        run: yarn install --frozen-lockfile
+
+      - name: Type-check
+        working-directory: src/${{ matrix.service }}
+        run: yarn lint
+
+  test-llm-service:
+    name: Test (llm-service)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+          cache-dependency-path: src/llm-service/yarn.lock
+
+      - name: Install dependencies
+        working-directory: src/llm-service
+        run: yarn install --frozen-lockfile
+
+      - name: Run planner tests
+        working-directory: src/llm-service
+        run: yarn test:planner
+
+      - name: Run runner tests
+        working-directory: src/llm-service
+        run: yarn test:runner

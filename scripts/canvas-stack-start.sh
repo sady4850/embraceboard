@@ -99,7 +99,7 @@ PORT="$CANVAS_SERVER_PORT" "$SCRIPT_DIR/canvas-server-start.sh"
 echo "Starting llm-service..."
 PORT="$LLM_SERVICE_PORT" "$SCRIPT_DIR/llm-service-start.sh"
 
-# Start App API (subscription management)
+# Start App API (user + RAG persistence)
 echo "Starting app-api..."
 PORT="$APP_API_PORT" "$SCRIPT_DIR/app-api-start.sh"
 
