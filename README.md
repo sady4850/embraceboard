@@ -11,7 +11,7 @@ AI-powered collaborative whiteboard built on top of Excalidraw, with an LLM that
 
 ## Quickstart
 
-Requirements: Node.js 18+, Yarn, Docker (for Postgres), an OpenAI API key.
+Requirements: Node.js 18+, Yarn, Docker (for Postgres), an OpenAI API key. macOS or Linux — the helper scripts in `scripts/` are bash and need WSL on Windows.
 
 ```bash
 git clone --recurse-submodules https://github.com/sady4850/embraceboard.git
@@ -147,6 +147,10 @@ This repo ships **without** an auth layer — every request runs as a single `lo
 - [docs/architecture-v2.md](docs/architecture-v2.md) — system design
 - [docs/api-endpoints.md](docs/api-endpoints.md) — API specifications
 - [docs/canvas-server-protocol.md](docs/canvas-server-protocol.md) — WebSocket protocol
+
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup, branching, testing, and PR guidelines. By participating, you agree to the [Code of Conduct](./CODE_OF_CONDUCT.md). Security issues should be reported privately per [SECURITY.md](./SECURITY.md).
 
 ## License
 

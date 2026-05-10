@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 * ALWAYS prefer editing an existing file to creating a new one.
 * NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User.
 * When you update or modify core context files, also update markdown documentation and memory bank
-* When asked to commit changes, exclude CLAUDE.md and CLAUDE-*.md referenced memory bank system files from any commits. Never delete these files.
+* `CLAUDE.md` itself is checked into the repo (this file) — that's intentional. The rule is for the memory-bank scratch files: when committing changes, exclude any `CLAUDE-*.md` files (active context, decisions, patterns, troubleshooting, temp). They're gitignored by default; never stage or delete them.
 * NEVER add footer phrases like "Generated with Claude Code" or "Co-Authored-By: Claude" to commit messages. Keep commit messages clean and professional.
 
 ## Memory Bank System
