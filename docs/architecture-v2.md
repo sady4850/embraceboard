@@ -118,7 +118,7 @@ Notes:
 
 ## Security & Access
 
-- Clerk auth for frontend and API access.
+- No built-in auth in the OSS build; every request runs as `local-user`. Bring your own auth proxy (Clerk, Authelia, oauth2-proxy, Cloudflare Access, …) for multi-user deployments.
 - Internal API key between LLM service and App API.
 - SSE stream tokens for streaming endpoints.
 

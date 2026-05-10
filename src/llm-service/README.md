@@ -34,18 +34,18 @@ yarn build && yarn start
 - `GET /health` - Service health check
 - `GET /ready` - Readiness check
 
-### Chat (Protected - Clerk Auth)
+### Chat
 - `POST /v1/chat/plan` - Generate execution plan with tool selection
 - `POST /v1/chat/exec/stream/init` - Initialize streaming execution
 - `GET /v1/chat/exec/stream/:streamId` - SSE stream (query param auth)
 - `DELETE /v1/chat/exec/stream/:streamId` - Cancel stream
 - `GET /v1/chat/history/:sessionId` - Get conversation history
 
-### AI Bot (Protected)
+### AI Bot
 - `POST /v1/ai/register` - Register AI bot for a room
 - `GET /v1/ai/status` - Get bot status
 
-### RAG (Protected)
+### RAG
 - `POST /v1/rag/ingest` - Ingest document chunks
 - `POST /v1/rag/embed-missing` - Start embedding job
 - `GET /v1/rag/embed-status/:jobId` - Check job status
@@ -62,9 +62,11 @@ yarn build && yarn start
 ### Required
 ```bash
 OPENAI_API_KEY=           # OpenAI API key
-CLERK_SECRET_KEY=         # Clerk authentication
 STREAM_TOKEN_SECRET=      # JWT secret for stream tokens (openssl rand -hex 32)
+INTERNAL_API_TOKEN=       # Service-to-service auth (must match app-api INTERNAL_API_KEY)
 ```
+
+> The OSS build ships with no-op auth — every request runs as `local-user`. Put your own auth proxy (Clerk, Authelia, oauth2-proxy, Cloudflare Access, …) in front of the service for multi-user deployments.
 
 ### OpenAI Configuration
 ```bash
@@ -165,18 +167,9 @@ yarn typecheck    # TypeScript check
 # Health check
 curl http://localhost:3001/health
 
-# Chat (requires Clerk JWT)
+# Chat (OSS build runs as local-user; no auth header needed)
 curl -X POST http://localhost:3001/v1/chat/plan \
-  -H "Authorization: Bearer <clerk-jwt>" \
   -H "Content-Type: application/json" \
   -d '{"sessionId":"test","message":"Hello"}'
 ```
 
-## Deployment
-
-### Railway
-- Root directory: `src/llm-service`
-- Build: `yarn install && yarn build`
-- Start: `yarn start`
-
-Set all required environment variables in Railway dashboard.

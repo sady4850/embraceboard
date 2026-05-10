@@ -1,5 +1,5 @@
 import { Router, Response } from "express";
-import { authenticateClerk } from "../middleware/auth";
+import { authenticate } from "../middleware/auth";
 import { AuthenticatedRequest } from "../types";
 import { prisma } from "../server";
 
@@ -11,13 +11,13 @@ const router = Router();
  */
 router.delete(
   "/",
-  authenticateClerk,
+  authenticate,
   async (req: AuthenticatedRequest, res: Response) => {
     try {
-      const clerkUserId = req.auth!.userId;
+      const externalUserId = req.auth!.userId;
 
       const user = await prisma.user.findUnique({
-        where: { clerkUserId },
+        where: { externalUserId },
       });
 
       if (!user) {
@@ -31,7 +31,7 @@ router.delete(
         where: { id: user.id },
       });
 
-      console.log(`✅ Account deleted for user ${clerkUserId}`);
+      console.log(`✅ Account deleted for user ${externalUserId}`);
 
       return res.status(200).json({
         success: true,

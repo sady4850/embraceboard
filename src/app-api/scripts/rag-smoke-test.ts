@@ -34,16 +34,16 @@ function vectorLiteral(values: number[]): Prisma.Sql {
 
 async function main() {
   const runId = crypto.randomUUID().slice(0, 8);
-  const clerkUserId = `rag_smoke_${runId}`;
+  const externalUserId = `rag_smoke_${runId}`;
   const email = `rag-smoke-${runId}@example.com`;
   const source = `smoke:${runId}`;
 
   try {
     const user = await prisma.user.upsert({
-      where: { clerkUserId },
+      where: { externalUserId },
       update: {},
       create: {
-        clerkUserId,
+        externalUserId,
         email,
         displayName: 'RAG Smoke Test User',
       },

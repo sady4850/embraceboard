@@ -1,7 +1,7 @@
 #!/usr/bin/env ts-node
 /**
  * Script to delete a user from the database
- * Usage: ts-node scripts/delete-user.ts <email-or-clerk-user-id>
+ * Usage: ts-node scripts/delete-user.ts <email-or-external-user-id>
  */
 
 import { PrismaClient } from '@prisma/client';
@@ -14,7 +14,7 @@ async function deleteUser(identifier: string) {
       where: {
         OR: [
           { email: identifier },
-          { clerkUserId: identifier },
+          { externalUserId: identifier },
         ],
       },
     });
@@ -26,18 +26,18 @@ async function deleteUser(identifier: string) {
         select: {
           id: true,
           email: true,
-          clerkUserId: true,
+          externalUserId: true,
           displayName: true,
           createdAt: true,
         },
       });
       allUsers.forEach((u) => {
-        console.log(`  - ${u.email} (Clerk ID: ${u.clerkUserId})`);
+        console.log(`  - ${u.email} (External ID: ${u.externalUserId})`);
       });
       process.exit(1);
     }
 
-    console.log(`Found user: ${user.email} (${user.clerkUserId})`);
+    console.log(`Found user: ${user.email} (${user.externalUserId})`);
 
     await prisma.user.delete({
       where: { id: user.id },
@@ -55,7 +55,7 @@ async function deleteUser(identifier: string) {
 const identifier = process.argv[2];
 
 if (!identifier) {
-  console.error('Usage: ts-node scripts/delete-user.ts <email-or-clerk-user-id>');
+  console.error('Usage: ts-node scripts/delete-user.ts <email-or-external-user-id>');
   process.exit(1);
 }
 

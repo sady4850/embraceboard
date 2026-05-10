@@ -16,16 +16,16 @@ datasource db {
 // ============================================
 
 model User {
-  id          String   @id @default(uuid())
-  clerkUserId String   @unique
-  email       String
-  displayName String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String   @id @default(uuid())
+  externalUserId String   @unique
+  email          String
+  displayName    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   ragDocuments RagDocument[]
 
-  @@index([clerkUserId])
+  @@index([externalUserId])
   @@index([email])
 }
 

@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { authenticateClerk } from "../middleware/auth";
+import { authenticate } from "../middleware/auth";
 import { AuthenticatedRequest } from "../types";
 import { prisma } from "../server";
 
@@ -10,17 +10,17 @@ const router = Router();
  * Returns the current user session.
  * In the OSS build the user is auto-provisioned on first access.
  */
-router.get("/", authenticateClerk, async (req: AuthenticatedRequest, res: Response) => {
+router.get("/", authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const clerkUserId = req.auth!.userId;
+    const externalUserId = req.auth!.userId;
 
     const user = await prisma.user.upsert({
-      where: { clerkUserId },
+      where: { externalUserId },
       update: {},
       create: {
-        clerkUserId,
-        email: `${clerkUserId}@embraceboard.local`,
-        displayName: clerkUserId === 'local-user' ? 'Local User' : null,
+        externalUserId,
+        email: `${externalUserId}@embraceboard.local`,
+        displayName: externalUserId === 'local-user' ? 'Local User' : null,
       },
     });
 
